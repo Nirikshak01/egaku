@@ -1,0 +1,18 @@
+{
+  "name": "egaku-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Egaku (描く) — Lightweight Generative Vector Graphics Engine and Bidirectional Compiler for OpenUI Vector Lang",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@egaku/core && npm run build --workspace=egaku && npm run build --workspace=egaku-web",
+    "test": "npm run test --workspace=@egaku/core",
+    "dev:web": "npm run dev --workspace=egaku-web",
+    "typecheck": "npm run typecheck --workspace=@egaku/core && npm run typecheck --workspace=egaku && npm run typecheck --workspace=egaku-web"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
