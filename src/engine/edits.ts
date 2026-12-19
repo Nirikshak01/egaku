@@ -216,16 +216,21 @@ const STRUCTURAL_TYPES = new Set([
   'SplitPanels',
   'LayeredStage',
   'BentoPoster',
+  'GlassCard',
 ]);
 
 export function previewTextForNode(node: ElementNode): string {
   const props = node.props ?? {};
-  for (const key of ['text', 'wordmark', 'left', 'label', 'code', 'src', 'icon', 'kind', 'shape']) {
+  for (const key of ['text', 'wordmark', 'left', 'label', 'code', 'src', 'icon', 'kind', 'shape', 'style', 'variant']) {
     const val = props[key];
     if (typeof val === 'string' && val.trim()) {
       const clean = val.trim().replace(/\s+/g, ' ');
       return clean.length > 26 ? `${clean.slice(0, 26)}…` : clean;
     }
+  }
+  if (Array.isArray(props.rows) && props.rows.length > 0) {
+    const first = String(props.rows[0] ?? '').trim();
+    return first.length > 26 ? `${first.slice(0, 26)}…` : first;
   }
   return '';
 }

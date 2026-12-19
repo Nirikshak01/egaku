@@ -57,6 +57,34 @@ export const FONT_METRICS: Record<EgakuFont, FontMetricToken> = {
     weight: 900,
     uppercaseDefault: false,
   },
+  bebas: {
+    fontFamily: '"Bebas Neue", "Anton", "Arial Narrow", Impact, sans-serif',
+    lineHeight: 1.06,
+    letterSpacing: '0.03em',
+    weight: 400,
+    uppercaseDefault: true,
+  },
+  playfair: {
+    fontFamily: '"Playfair Display", "Instrument Serif", Georgia, serif',
+    lineHeight: 1.14,
+    letterSpacing: '0em',
+    weight: 700,
+    uppercaseDefault: false,
+  },
+  script: {
+    fontFamily: '"Caveat", "Brush Script MT", "Segoe Script", cursive',
+    lineHeight: 1.08,
+    letterSpacing: '0.01em',
+    weight: 700,
+    uppercaseDefault: false,
+  },
+  unbounded: {
+    fontFamily: '"Unbounded", "Syne", "Trebuchet MS", sans-serif',
+    lineHeight: 1.12,
+    letterSpacing: '-0.01em',
+    weight: 700,
+    uppercaseDefault: true,
+  },
 };
 
 export function fontFamilyFor(font?: EgakuFont): string {

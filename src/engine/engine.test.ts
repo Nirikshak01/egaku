@@ -31,9 +31,9 @@ import {
 } from './programTransforms';
 import { FORMAT_SPECS } from './types';
 
-test('library registers all 19 semantic graphic components with Canvas root and Adjust', () => {
-  assert.equal(EGAKU_COMPONENTS.length, 19);
-  assert.equal(Object.keys(egakuLibrary.components).length, 19);
+test('library registers all 23 semantic graphic components with Canvas root and Adjust', () => {
+  assert.equal(EGAKU_COMPONENTS.length, 23);
+  assert.equal(Object.keys(egakuLibrary.components).length, 23);
   assert.equal(egakuLibrary.root, 'Canvas');
 
   const jsonSchema = egakuLibrary.toJSONSchema();
@@ -42,6 +42,10 @@ test('library registers all 19 semantic graphic components with Canvas root and 
     assert.ok(jsonSchema.$defs[comp.name], `Missing $defs entry for ${comp.name}`);
   }
   assert.ok(jsonSchema.$defs.Adjust, 'Missing $defs entry for Adjust');
+  assert.ok(jsonSchema.$defs.GlassCard, 'Missing $defs entry for GlassCard');
+  assert.ok(jsonSchema.$defs.AuraMesh, 'Missing $defs entry for AuraMesh');
+  assert.ok(jsonSchema.$defs.SpecTable, 'Missing $defs entry for SpecTable');
+  assert.ok(jsonSchema.$defs.ArcText, 'Missing $defs entry for ArcText');
 });
 
 test('FORMAT_SPECS defines exact Phase 1 logical pixel stage dimensions', () => {
@@ -84,8 +88,12 @@ test('library.prompt() generates complete OpenUI Lang system prompt', () => {
   assert.ok(prompt.includes('LogoLockup('));
 });
 
-test('all 12 presets parse cleanly with zero errors and round-trip identically via parse(serialize(parse(code)))', () => {
-  assert.equal(EGAKU_PRESETS.length, 12);
+test('all 64 presets parse cleanly with zero errors and round-trip identically via parse(serialize(parse(code)))', () => {
+  assert.equal(EGAKU_PRESETS.length, 64);
+  const categories = new Set(EGAKU_PRESETS.map((p) => p.category));
+  const formats = new Set(EGAKU_PRESETS.map((p) => p.format));
+  assert.equal(categories.size, 10, `expected all 10 categories, got: ${[...categories].join(', ')}`);
+  assert.equal(formats.size, 7, `expected all 7 formats, got: ${[...formats].join(', ')}`);
   for (const preset of EGAKU_PRESETS) {
     const detailed = parseEgakuWithDiagnostics(preset.program);
     const result = detailed.parseResult;
@@ -264,4 +272,36 @@ test('programTransforms update format, grain, halftone, duotone, and assets whil
   assert.equal(stats.halftone, 'none');
   assert.equal(stats.duotone, 'cobalt-cream');
   assert.ok(stats.equivalentRawSvgLines > stats.lineCount);
+});
+
+test('v2.7 components, 4 new fonts, and new FX parse and round-trip cleanly', () => {
+  const prog = `root = Canvas("poster-4x5", "#0B0F1A", "#F4F6FA", "#FF3D68", 0.25, "subtle", "editorial", [stage, badges, arc])
+stage = LayeredStage(aura, glass, null)
+aura = AuraMesh(["#4F46E5", "#EC4899", "#06B6D4"], "orbs", 0.85, 68)
+glass = GlassCard(22, 0.16, "#FFFFFF", 0.36, 2.2, "editorial", [h1, h2, h3, h4, plate, tbl])
+h1 = DisplayType("A24 NIGHT", "bebas", "xl", "blur-focus", "#F4F6FA", "normal", "left")
+h2 = DisplayType("Luxury Edition", "playfair", "md", "solid", "#F4F6FA", "normal", "left")
+h3 = DisplayType("handwritten note", "script", "md", "solid", "#FF3D68", "normal", "left")
+h4 = DisplayType("VINYL 01", "unbounded", "lg", "slant-kinetic", "#F4F6FA", "normal", "left")
+plate = PhotoFrame("https://example.com/art.jpg", "cover", "matte-frame", "rect", 1.1, null)
+tbl = SpecTable(["DIR | C. WELLS", "YEAR | 2026"], "credits", 1, "#F4F6FA33", "#F4F6FA")
+badges = EditorialGrid(2, 1, "tight", null, [b1, b2])
+b1 = StickerBadge("R", "ADULT", "rating-box", "#E11D48", "#FFFFFF", -2)
+b2 = StickerBadge("DROP ALERT", "LIMITED", "hazard", "#FACC15", "#111111", 3)
+arc = ArcText("EGAKU v2.7 · STUDIO ·", "circle", "unbounded", "md", "#F4F6FA", "0.14em", 0)`;
+
+  const detailed = parseEgakuWithDiagnostics(prog);
+  assert.equal(detailed.diagnostics.length, 0, JSON.stringify(detailed.diagnostics));
+  assert.ok(detailed.parseResult.root);
+
+  const serialized = serializeEgakuTree(detailed.parseResult.root, {
+    statementOrder: detailed.statementOrder,
+  });
+  const reparsed = parseEgakuWithDiagnostics(serialized);
+  assert.equal(reparsed.diagnostics.length, 0, JSON.stringify(reparsed.diagnostics));
+  assert.equal(treesStructurallyEqual(detailed.parseResult.root, reparsed.parseResult.root), true);
+
+  assert.equal(getDuotoneFilterCss('matte-frame'), undefined);
+  assert.equal(getDuotoneFilterCss('dither-mono'), 'url(#egaku-duotone-dither-mono)');
+  assert.equal(getDuotoneFilterCss('chromatic'), 'url(#egaku-duotone-chromatic)');
 });

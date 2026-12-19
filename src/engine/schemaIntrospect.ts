@@ -35,6 +35,7 @@ const COLOR_FIELD_NAMES = new Set([
   'secondaryColor',
   'dividerColor',
   'borderColor',
+  'tint',
 ]);
 
 const TEXTAREA_FIELD_NAMES = new Set(['text', 'overlayText']);
@@ -79,6 +80,12 @@ const LABEL_OVERRIDES: Record<string, string> = {
   scaleX: 'Scale X',
   scaleY: 'Scale Y',
   rotate: 'Rotation (deg)',
+  tint: 'Glass tint',
+  blur: 'Blur (px)',
+  opacity: 'Opacity',
+  borderOpacity: 'Border opacity',
+  intensity: 'Glow intensity',
+  variant: 'Variant',
 };
 
 function labelFor(name: string): string {
@@ -249,14 +256,18 @@ export const COMPONENT_LABELS: Record<string, string> = {
   SplitPanels: 'Split panels',
   LayeredStage: 'Layered stage',
   BentoPoster: 'Bento poster',
+  GlassCard: 'Glass card',
   DisplayType: 'Display type',
   VerticalType: 'Vertical type',
   EditorialCopy: 'Editorial copy',
   KineticRepeat: 'Kinetic repeat',
   MetaStrip: 'Meta strip',
+  ArcText: 'Arc text',
+  SpecTable: 'Spec table',
   PhotoFrame: 'Photo frame',
   IconMark: 'Icon mark',
   GeoShape: 'Geo shape',
+  AuraMesh: 'Aura mesh',
   BarcodeTag: 'Barcode tag',
   StickerBadge: 'Sticker badge',
   RoughMark: 'Rough mark',
@@ -270,9 +281,12 @@ export const ADDABLE_BLOCK_LABELS: Array<{ name: string; label: string; group: s
   { name: 'EditorialCopy', label: 'Editorial copy', group: 'Typography' },
   { name: 'KineticRepeat', label: 'Kinetic repeat', group: 'Typography' },
   { name: 'MetaStrip', label: 'Meta strip', group: 'Typography' },
+  { name: 'ArcText', label: 'Arc text', group: 'Typography' },
+  { name: 'SpecTable', label: 'Spec table', group: 'Typography' },
   { name: 'PhotoFrame', label: 'Photo frame', group: 'Visuals' },
   { name: 'IconMark', label: 'Icon mark', group: 'Visuals' },
   { name: 'GeoShape', label: 'Geo shape', group: 'Visuals' },
+  { name: 'AuraMesh', label: 'Aura mesh', group: 'Visuals' },
   { name: 'BarcodeTag', label: 'Barcode tag', group: 'Visuals' },
   { name: 'StickerBadge', label: 'Sticker badge', group: 'Visuals' },
   { name: 'RoughMark', label: 'Rough mark', group: 'Craft' },
@@ -282,5 +296,6 @@ export const ADDABLE_BLOCK_LABELS: Array<{ name: string; label: string; group: s
   { name: 'SplitPanels', label: 'Split panels', group: 'Layout' },
   { name: 'LayeredStage', label: 'Layered stage', group: 'Layout' },
   { name: 'BentoPoster', label: 'Bento poster', group: 'Layout' },
+  { name: 'GlassCard', label: 'Glass card', group: 'Layout' },
   { name: 'Adjust', label: 'Adjusted title', group: 'Layout' },
 ];

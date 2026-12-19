@@ -11,7 +11,18 @@ const FormatEnum = z.enum([
   'logo-1x1',
 ]);
 
-const FontEnum = z.enum(['anton', 'syne', 'serif', 'grotesk', 'mono', 'jp']);
+const FontEnum = z.enum([
+  'anton',
+  'syne',
+  'serif',
+  'grotesk',
+  'mono',
+  'jp',
+  'bebas',
+  'playfair',
+  'script',
+  'unbounded',
+]);
 
 const DuotoneEnum = z.enum([
   'none',
@@ -21,6 +32,9 @@ const DuotoneEnum = z.enum([
   'sepia-print',
   'mono-contrast',
   'rose-noir',
+  'dither-mono',
+  'chromatic',
+  'matte-frame',
 ]);
 
 const HalftoneEnum = z.enum(['none', 'subtle', 'bold']);
@@ -36,7 +50,9 @@ export const DisplayType = defineComponent({
     text: z.string(),
     font: FontEnum.optional(),
     size: z.enum(['md', 'lg', 'xl', 'giant']).optional(),
-    style: z.enum(['solid', 'hollow', 'stretched', 'extrude', 'italic-serif']).optional(),
+    style: z
+      .enum(['solid', 'hollow', 'stretched', 'extrude', 'italic-serif', 'blur-focus', 'slant-kinetic'])
+      .optional(),
     color: z.string().optional(),
     blendMode: z.enum(['normal', 'difference', 'multiply', 'overlay']).optional(),
     align: z.enum(['left', 'center', 'right']).optional(),
@@ -160,14 +176,54 @@ export const BarcodeTag = defineComponent({
 
 export const StickerBadge = defineComponent({
   name: 'StickerBadge',
-  description: 'Promotional/issue sticker badge (starburst, pill, stamp, tape).',
+  description: 'Promotional/issue sticker badge (starburst, pill, stamp, tape, rating-box, hazard).',
   props: z.object({
     text: z.string(),
     subtext: z.string().optional(),
-    shape: z.enum(['starburst', 'pill', 'stamp', 'tape']).optional(),
+    shape: z.enum(['starburst', 'pill', 'stamp', 'tape', 'rating-box', 'hazard']).optional(),
     bg: z.string().optional(),
     color: z.string().optional(),
     rotate: z.number().min(-45).max(45).optional(),
+  }),
+  component: () => null,
+});
+
+export const ArcText = defineComponent({
+  name: 'ArcText',
+  description: 'True SVG textPath curved or circular ring typography for kinetic posters and brand stamps.',
+  props: z.object({
+    text: z.string(),
+    shape: z.enum(['circle', 'arch-top', 'arch-bottom']).optional(),
+    font: FontEnum.optional(),
+    size: z.enum(['sm', 'md', 'lg', 'xl']).optional(),
+    color: z.string().optional(),
+    letterSpacing: z.string().optional(),
+    rotate: z.number().min(-360).max(360).optional(),
+  }),
+  component: () => null,
+});
+
+export const SpecTable = defineComponent({
+  name: 'SpecTable',
+  description: 'Structured key-value / numbered rows for JP magazine infoboxes, vinyl tracklists, streetwear specs, and A24 billing credits. Use "KEY | VALUE" inside rows.',
+  props: z.object({
+    rows: z.array(z.string()),
+    variant: z.enum(['index', 'specs', 'credits', 'tracklist']).optional(),
+    columns: z.number().min(1).max(3).optional(),
+    dividerColor: z.string().optional(),
+    color: z.string().optional(),
+  }),
+  component: () => null,
+});
+
+export const AuraMesh = defineComponent({
+  name: 'AuraMesh',
+  description: 'Multi-orb soft ambient radial/aurora glow background layer for glassmorphism and vinyl covers.',
+  props: z.object({
+    colors: z.array(z.string()).optional(),
+    style: z.enum(['orbs', 'aurora', 'radial', 'spotlight']).optional(),
+    intensity: z.number().min(0).max(1).optional(),
+    blur: z.number().min(0).max(160).optional(),
   }),
   component: () => null,
 });
@@ -219,14 +275,18 @@ const AnyGraphicRef: z.ZodType<unknown> = z.lazy(() =>
     SplitPanels.ref,
     LayeredStage.ref,
     BentoPoster.ref,
+    GlassCard.ref,
     DisplayType.ref,
     VerticalType.ref,
     EditorialCopy.ref,
     KineticRepeat.ref,
     MetaStrip.ref,
+    ArcText.ref,
+    SpecTable.ref,
     PhotoFrame.ref,
     IconMark.ref,
     GeoShape.ref,
+    AuraMesh.ref,
     BarcodeTag.ref,
     StickerBadge.ref,
     RoughMark.ref,
@@ -307,6 +367,21 @@ export const BentoPoster = defineComponent({
   component: () => null,
 });
 
+export const GlassCard = defineComponent({
+  name: 'GlassCard',
+  description: 'Frosted acrylic glassmorphism panel with backdrop blur, opacity, tint, specular 1px border, and inner children.',
+  props: z.object({
+    blur: z.number().min(0).max(48).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+    tint: z.string().optional(),
+    borderOpacity: z.number().min(0).max(1).optional(),
+    radius: z.number().min(0).max(12).optional(),
+    padding: PaddingEnum.optional(),
+    children: z.array(AnyGraphicRef),
+  }),
+  component: () => null,
+});
+
 export const Canvas = defineComponent({
   name: 'Canvas',
   description: 'Root artboard with fixed logical stage sizing, print grain, and halftone screens.',
@@ -330,14 +405,18 @@ export const EGAKU_COMPONENTS = [
   SplitPanels,
   LayeredStage,
   BentoPoster,
+  GlassCard,
   DisplayType,
   VerticalType,
   EditorialCopy,
   KineticRepeat,
   MetaStrip,
+  ArcText,
+  SpecTable,
   PhotoFrame,
   IconMark,
   GeoShape,
+  AuraMesh,
   BarcodeTag,
   StickerBadge,
   RoughMark,
@@ -352,15 +431,15 @@ export const egakuLibrary = createLibrary({
   componentGroups: [
     {
       name: 'Canvas & Layout Containers',
-      components: ['Canvas', 'Adjust', 'EditorialGrid', 'SplitPanels', 'LayeredStage', 'BentoPoster'],
+      components: ['Canvas', 'Adjust', 'EditorialGrid', 'SplitPanels', 'LayeredStage', 'BentoPoster', 'GlassCard'],
     },
     {
       name: 'Typography Powerhouse',
-      components: ['DisplayType', 'VerticalType', 'EditorialCopy', 'KineticRepeat', 'MetaStrip'],
+      components: ['DisplayType', 'VerticalType', 'EditorialCopy', 'KineticRepeat', 'MetaStrip', 'ArcText', 'SpecTable'],
     },
     {
       name: 'Visuals, Media & Vector Marks',
-      components: ['PhotoFrame', 'IconMark', 'GeoShape', 'BarcodeTag', 'StickerBadge'],
+      components: ['PhotoFrame', 'IconMark', 'GeoShape', 'AuraMesh', 'BarcodeTag', 'StickerBadge'],
     },
     {
       name: 'Craft Accents & Logos',

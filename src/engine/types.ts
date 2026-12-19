@@ -14,9 +14,34 @@ export type DuotoneFilter =
   | 'acid-obsidian'
   | 'sepia-print'
   | 'mono-contrast'
-  | 'rose-noir';
+  | 'rose-noir'
+  | 'dither-mono'
+  | 'chromatic'
+  | 'matte-frame';
 
-export type EgakuFont = 'anton' | 'syne' | 'serif' | 'grotesk' | 'mono' | 'jp';
+export type EgakuFont =
+  | 'anton'
+  | 'syne'
+  | 'serif'
+  | 'grotesk'
+  | 'mono'
+  | 'jp'
+  | 'bebas'
+  | 'playfair'
+  | 'script'
+  | 'unbounded';
+
+export type PresetCategory =
+  | 'cinema'
+  | 'anime'
+  | 'streetwear'
+  | 'kinetic'
+  | 'editorial'
+  | 'vinyl'
+  | 'glass'
+  | 'product'
+  | 'banner'
+  | 'brand';
 
 export interface FormatSpec {
   id: CanvasFormat;
@@ -94,7 +119,8 @@ export const FORMAT_SPECS: Record<CanvasFormat, FormatSpec> = {
 export interface EgakuPreset {
   id: string;
   title: string;
-  category: string;
+  category: PresetCategory;
+  styleTag?: string;
   format: CanvasFormat;
   description: string;
   program: string;

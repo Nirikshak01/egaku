@@ -434,9 +434,12 @@ export const ADDABLE_COMPONENTS = [
   'EditorialCopy',
   'KineticRepeat',
   'MetaStrip',
+  'ArcText',
+  'SpecTable',
   'PhotoFrame',
   'IconMark',
   'GeoShape',
+  'AuraMesh',
   'BarcodeTag',
   'StickerBadge',
   'RoughMark',
@@ -446,6 +449,7 @@ export const ADDABLE_COMPONENTS = [
   'SplitPanels',
   'LayeredStage',
   'BentoPoster',
+  'GlassCard',
   'Adjust',
 ] as const;
 
@@ -679,6 +683,59 @@ export function createDefaultBlock(
         children: [photo, copy],
       });
     }
+    case 'GlassCard': {
+      const title = mk('glassTitle', 'DisplayType', {
+        text: 'FROSTED LAYER',
+        font: 'unbounded',
+        size: 'md',
+        style: 'solid',
+        color: ink,
+        blendMode: 'normal',
+        align: 'left',
+      });
+      const copy = mk('glassCopy', 'EditorialCopy', {
+        text: 'Real backdrop-filter acrylic panel with subtle specular border.',
+        columns: 1,
+        serif: false,
+        size: 'xs',
+        color: ink,
+        uppercase: false,
+      });
+      return mk('newGlass', 'GlassCard', {
+        blur: 18,
+        opacity: 0.16,
+        tint: '#FFFFFF',
+        borderOpacity: 0.36,
+        radius: 2,
+        padding: 'editorial',
+        children: [title, copy],
+      });
+    }
+    case 'AuraMesh':
+      return mk('newAura', 'AuraMesh', {
+        colors: [accent, '#4F46E5', '#06B6D4'],
+        style: 'orbs',
+        intensity: 0.78,
+        blur: 64,
+      });
+    case 'SpecTable':
+      return mk('newSpecTable', 'SpecTable', {
+        rows: ['01 | EDITION', '02 | ARCHIVE', '03 | TOKYO 2026'],
+        variant: 'specs',
+        columns: 1,
+        dividerColor: `${ink}33`,
+        color: ink,
+      });
+    case 'ArcText':
+      return mk('newArcText', 'ArcText', {
+        text: 'EGAKU STUDIO · EDITION 2026 ·',
+        shape: 'circle',
+        font: 'unbounded',
+        size: 'md',
+        color: ink,
+        letterSpacing: '0.14em',
+        rotate: 0,
+      });
     case 'Adjust': {
       const child = mk('adjustChild', 'DisplayType', {
         text: 'ADJUSTED TITLE',

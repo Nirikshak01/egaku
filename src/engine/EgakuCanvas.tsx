@@ -106,6 +106,9 @@ function nodeContainsVisualHero(node: ElementNode): boolean {
   if (
     inner.typeName === 'PhotoFrame' ||
     inner.typeName === 'GeoShape' ||
+    inner.typeName === 'AuraMesh' ||
+    inner.typeName === 'GlassCard' ||
+    inner.typeName === 'ArcText' ||
     inner.typeName === 'SplitPanels' ||
     inner.typeName === 'LayeredStage' ||
     inner.typeName === 'BentoPoster' ||
@@ -127,8 +130,11 @@ function isGrowableBodyNode(node: ElementNode, format: CanvasFormat): boolean {
     inner.typeName === 'SplitPanels' ||
     inner.typeName === 'LayeredStage' ||
     inner.typeName === 'BentoPoster' ||
+    inner.typeName === 'GlassCard' ||
     inner.typeName === 'PhotoFrame' ||
     inner.typeName === 'GeoShape' ||
+    inner.typeName === 'AuraMesh' ||
+    inner.typeName === 'ArcText' ||
     inner.typeName === 'KineticRepeat'
   ) {
     return true;
@@ -368,7 +374,14 @@ const DisplayTypeView: React.FC<{
     textShadow:
       style === 'extrude'
         ? `${(fittedPx * 0.045).toFixed(1)}px ${(fittedPx * 0.045).toFixed(1)}px 0 rgba(0,0,0,0.24), ${(fittedPx * 0.09).toFixed(1)}px ${(fittedPx * 0.09).toFixed(1)}px 0 rgba(0,0,0,0.12)`
+        : style === 'blur-focus'
+        ? `0 0 ${Math.max(4, Math.round(fittedPx * 0.14))}px ${color === 'currentColor' ? 'rgba(0,0,0,0.45)' : color}, ${Math.round(fittedPx * 0.06)}px 0 ${Math.max(6, Math.round(fittedPx * 0.18))}px rgba(0,0,0,0.25)`
+        : style === 'slant-kinetic'
+        ? `${(fittedPx * 0.03).toFixed(1)}px ${(fittedPx * 0.025).toFixed(1)}px 0 rgba(0,0,0,0.18)`
         : undefined,
+    filter: style === 'blur-focus' ? 'blur(0.6px)' : undefined,
+    transform: style === 'slant-kinetic' ? 'skewX(-12deg)' : undefined,
+    transformOrigin: style === 'slant-kinetic' ? 'center center' : undefined,
     textTransform: metrics.uppercaseDefault ? 'uppercase' : undefined,
     wordBreak: allowEmergencyBreak ? 'break-word' : 'normal',
     overflowWrap: allowEmergencyBreak ? 'anywhere' : 'normal',
@@ -888,6 +901,7 @@ const PhotoFrameView: React.FC<{
       : '';
 
   const duotoneFilter = getDuotoneFilterCss(duotone, filterPrefix);
+  const isMatteFrame = duotone === 'matte-frame';
   const filterChain = [
     duotoneFilter,
     contrast !== 1 ? `contrast(${contrast})` : '',
@@ -896,6 +910,7 @@ const PhotoFrameView: React.FC<{
     .join(' ');
 
   const u = tokens.unitBase;
+  const mattePad = isMatteFrame ? Math.round(u * 2.8) : 0;
 
   return (
     <div
@@ -910,9 +925,14 @@ const PhotoFrameView: React.FC<{
         minHeight: 0,
         minWidth: 0,
         overflow: 'hidden',
-        backgroundColor: transparentFrame
+        padding: isMatteFrame ? `${mattePad}px` : undefined,
+        boxSizing: 'border-box',
+        backgroundColor: isMatteFrame
+          ? '#F7F5F0'
+          : transparentFrame
           ? 'transparent'
           : 'rgba(17,17,17,0.06)',
+        border: isMatteFrame ? '1px solid rgba(17,17,17,0.12)' : undefined,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1462,6 +1482,109 @@ const StickerBadgeView: React.FC<{
     );
   }
 
+  if (shape === 'rating-box') {
+    const ratingCode = text.trim().slice(0, 3) || 'R';
+    return (
+      <div
+        data-node-id={nodeId}
+        data-node-type="StickerBadge"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'stretch',
+          transform: `rotate(${rotate}deg)`,
+          border: `${Math.max(2, Math.round(u * 0.3))}px solid ${bg}`,
+          backgroundColor: '#FFFFFF',
+          color: '#111111',
+          maxWidth: '100%',
+          boxSizing: 'border-box',
+          flexShrink: 0,
+          alignSelf: 'flex-start',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: bg,
+            color,
+            fontFamily: fontFamilyFor('bebas'),
+            fontSize: `${Math.round(u * 4.4)}px`,
+            lineHeight: 0.92,
+            padding: `${Math.round(u * 0.7)}px ${Math.round(u * 1.4)}px`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            letterSpacing: '0.02em',
+          }}
+        >
+          {ratingCode}
+        </div>
+        <div
+          style={{
+            padding: `${Math.round(u * 0.6)}px ${Math.round(u * 1.2)}px`,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            fontFamily: fontFamilyFor('mono'),
+            fontSize: `${Math.max(10, Math.round(u * 1.25))}px`,
+            lineHeight: 1.15,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            color: '#111111',
+          }}
+        >
+          <span>RESTRICTED</span>
+          {subtext ? (
+            <span style={{ opacity: 0.78, fontSize: `${Math.max(9, Math.round(u * 1.05))}px` }}>
+              {subtext}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (shape === 'hazard') {
+    const stripeBg = `repeating-linear-gradient(-45deg, ${bg}, ${bg} 12px, #111111 12px, #111111 24px)`;
+    return (
+      <div
+        data-node-id={nodeId}
+        data-node-type="StickerBadge"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          transform: `rotate(${rotate}deg)`,
+          background: stripeBg,
+          padding: `${Math.round(u * 0.7)}px ${Math.round(u * 2.2)}px`,
+          maxWidth: '100%',
+          boxSizing: 'border-box',
+          flexShrink: 0,
+          alignSelf: 'flex-start',
+          borderTop: `2px solid ${bg}`,
+          borderBottom: `2px solid ${bg}`,
+        }}
+      >
+        <span
+          style={{
+            backgroundColor: '#111111',
+            color: bg,
+            padding: `${Math.round(u * 0.35)}px ${Math.round(u * 1.1)}px`,
+            fontFamily: fontFamilyFor('mono'),
+            fontWeight: 700,
+            fontSize: `${Math.max(11, Math.round(u * 1.65))}px`,
+            lineHeight: 1.1,
+            letterSpacing: '0.16em',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {subtext ? `${text} // ${subtext}` : text}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div
       data-node-id={nodeId}
@@ -2000,9 +2123,40 @@ const SplitPanelsView: React.FC<{
   const children = asNodeList(props.children);
 
   const [imgError, setImgError] = useState(false);
+  const resolveMediaQuery = useContext(MediaResolverContext);
+  const isQuery = Boolean(imageUrl && imageUrl.startsWith('query:'));
+  const isAsset = Boolean(imageUrl && imageUrl.startsWith('asset:'));
+  const resolveRequest =
+    imageUrl && isQuery
+      ? imageUrl.slice('query:'.length).trim()
+      : imageUrl && isAsset
+      ? imageUrl
+      : '';
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
+
   useEffect(() => {
     setImgError(false);
-  }, [imageUrl]);
+  }, [imageUrl, resolvedUrl]);
+
+  useEffect(() => {
+    if (!resolveRequest || !resolveMediaQuery) {
+      setResolvedUrl(null);
+      return;
+    }
+    let cancelled = false;
+    resolveMediaQuery(resolveRequest)
+      .then((url) => {
+        if (!cancelled) setResolvedUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resolveRequest, resolveMediaQuery]);
+
+  const effectiveImageUrl = isQuery || isAsset ? resolvedUrl ?? undefined : imageUrl;
 
   const isHorizontal = direction === 'horizontal';
   const duotoneFilter = getDuotoneFilterCss(duotone, filterPrefix);
@@ -2050,7 +2204,7 @@ const SplitPanelsView: React.FC<{
               minWidth: 0,
             }}
           >
-            {imageUrl && !imgError ? (
+            {effectiveImageUrl && !imgError ? (
               <div
                 style={{
                   position: 'absolute',
@@ -2059,7 +2213,7 @@ const SplitPanelsView: React.FC<{
                 }}
               >
                 <img
-                  src={imageUrl}
+                  src={effectiveImageUrl}
                   alt={`Panel slice ${i + 1}`}
                   referrerPolicy="no-referrer"
                   onError={() => setImgError(true)}
@@ -2302,6 +2456,331 @@ const BentoPosterView: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
+// Egaku v2.7 New Components: GlassCard, AuraMesh, SpecTable, ArcText
+// ---------------------------------------------------------------------------
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.trim().replace('#', '');
+  const a = Math.max(0, Math.min(1, alpha));
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+  }
+  if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+  }
+  return `rgba(255, 255, 255, ${a.toFixed(3)})`;
+}
+
+const GlassCardView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const { tokens } = useCanvasStage();
+  const blur = Math.max(0, Math.min(48, Number(props.blur ?? 18)));
+  const opacity = Math.max(0, Math.min(1, Number(props.opacity ?? 0.16)));
+  const tint = typeof props.tint === 'string' && props.tint.trim() ? props.tint.trim() : '#FFFFFF';
+  const borderOpacity = Math.max(0, Math.min(1, Number(props.borderOpacity ?? 0.35)));
+  const radius = Math.max(0, Math.min(12, Number(props.radius ?? 2)));
+  const paddingKey = String(props.padding ?? 'editorial');
+  const children = asNodeList(props.children);
+  const u = tokens.unitBase;
+  const padPx =
+    paddingKey === 'none'
+      ? 0
+      : paddingKey === 'tight'
+      ? Math.round(u * 2)
+      : Math.round(u * 3.4);
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="GlassCard"
+      data-bounded-container="true"
+      style={{
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        gap: `${Math.round(u * 1.6)}px`,
+        width: '100%',
+        height: '100%',
+        minWidth: 0,
+        minHeight: 0,
+        padding: `${padPx}px`,
+        borderRadius: `${Math.round(radius * u)}px`,
+        background: `linear-gradient(135deg, ${hexToRgba(tint, Math.min(1, opacity + 0.08))}, ${hexToRgba(tint, Math.max(0.02, opacity * 0.55))})`,
+        backdropFilter: `blur(${blur}px) saturate(140%)`,
+        WebkitBackdropFilter: `blur(${blur}px) saturate(140%)`,
+        border: `1px solid ${hexToRgba('#FFFFFF', borderOpacity)}`,
+        boxShadow: `inset 0 1px 0 ${hexToRgba('#FFFFFF', Math.min(1, borderOpacity + 0.2))}, 0 ${Math.round(u * 1.2)}px ${Math.round(u * 4)}px rgba(0,0,0,0.18)`,
+        overflow: 'hidden',
+        boxSizing: 'border-box',
+      }}
+    >
+      {children.map((child, idx) => (
+        <RenderGraphicNode key={nodeIdOf(child) ?? idx} node={child} />
+      ))}
+    </div>
+  );
+};
+
+const AuraMeshView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const rawColors = Array.isArray(props.colors)
+    ? props.colors.map((c) => String(c).trim()).filter(Boolean)
+    : [];
+  const c0 = rawColors[0] || '#4F46E5';
+  const c1 = rawColors[1] || '#EC4899';
+  const c2 = rawColors[2] || '#06B6D4';
+  const c3 = rawColors[3] || c0;
+  const styleKind = String(props.style ?? 'orbs');
+  const intensity = Math.max(0, Math.min(1, Number(props.intensity ?? 0.78)));
+  const blur = Math.max(0, Math.min(160, Number(props.blur ?? 64)));
+
+  const background =
+    styleKind === 'aurora'
+      ? `radial-gradient(ellipse 80% 55% at 15% 20%, ${c0} 0%, transparent 65%), radial-gradient(ellipse 75% 50% at 85% 30%, ${c1} 0%, transparent 65%), radial-gradient(ellipse 90% 55% at 50% 85%, ${c2} 0%, transparent 70%)`
+      : styleKind === 'radial'
+      ? `radial-gradient(circle at 50% 50%, ${c0} 0%, ${c1} 40%, ${c2} 72%, transparent 98%)`
+      : styleKind === 'spotlight'
+      ? `radial-gradient(circle at 50% 38%, ${c0} 0%, ${c1} 30%, transparent 70%), radial-gradient(circle at 50% 85%, ${c2} 0%, transparent 60%)`
+      : `radial-gradient(circle at 22% 28%, ${c0} 0%, transparent 56%), radial-gradient(circle at 78% 26%, ${c1} 0%, transparent 54%), radial-gradient(circle at 64% 78%, ${c2} 0%, transparent 58%), radial-gradient(circle at 24% 82%, ${c3} 0%, transparent 52%)`;
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="AuraMesh"
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minWidth: 0,
+        minHeight: 0,
+        overflow: 'hidden',
+        flex: '1 1 0%',
+      }}
+    >
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: '-18%',
+          background,
+          opacity: intensity,
+          filter: blur > 0 ? `blur(${blur}px)` : undefined,
+          pointerEvents: 'none',
+        }}
+      />
+    </div>
+  );
+};
+
+const SpecTableView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const { tokens } = useCanvasStage();
+  const rows = Array.isArray(props.rows)
+    ? props.rows.map((r) => String(r)).filter((r) => r.trim().length > 0)
+    : [];
+  const variant = String(props.variant ?? 'specs');
+  const columns = Math.max(1, Math.min(3, Number(props.columns ?? 1)));
+  const dividerColor =
+    (props.dividerColor as string | undefined) ?? 'rgba(128,128,128,0.32)';
+  const color = (props.color as string | undefined) ?? 'currentColor';
+  const u = tokens.unitBase;
+
+  if (variant === 'credits') {
+    const creditText = rows.join('   ·   ');
+    return (
+      <div
+        data-node-id={nodeId}
+        data-node-type="SpecTable"
+        data-text-box="true"
+        style={{
+          width: '100%',
+          color,
+          borderTop: `1px solid ${dividerColor}`,
+          paddingTop: `${Math.round(u * 1.1)}px`,
+          textAlign: 'center',
+          fontFamily: fontFamilyFor('bebas'),
+          fontSize: `${Math.max(12, Math.round(u * 1.75))}px`,
+          lineHeight: 1.25,
+          letterSpacing: '0.09em',
+          textTransform: 'uppercase',
+          opacity: 0.9,
+          boxSizing: 'border-box',
+        }}
+      >
+        {creditText}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="SpecTable"
+      data-text-box="true"
+      style={{
+        width: '100%',
+        color,
+        display: 'grid',
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+        columnGap: `${Math.round(u * 2.4)}px`,
+        rowGap: 0,
+        boxSizing: 'border-box',
+        minWidth: 0,
+      }}
+    >
+      {rows.map((raw, idx) => {
+        const sepIdx = raw.indexOf('|');
+        const hasPair = sepIdx !== -1;
+        const left = hasPair ? raw.slice(0, sepIdx).trim() : variant === 'tracklist' || variant === 'index' ? String(idx + 1).padStart(2, '0') : raw.trim();
+        const right = hasPair ? raw.slice(sepIdx + 1).trim() : variant === 'tracklist' || variant === 'index' ? raw.trim() : '';
+        return (
+          <div
+            key={`${idx}-${left}`}
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              gap: `${Math.round(u * 1.2)}px`,
+              paddingBlock: `${Math.round(u * 0.72)}px`,
+              borderTop: idx < columns ? `1px solid ${dividerColor}` : undefined,
+              borderBottom: `1px solid ${dividerColor}`,
+              minWidth: 0,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: variant === 'index' ? fontFamilyFor('anton') : fontFamilyFor('mono'),
+                fontSize: `${Math.max(11, Math.round(variant === 'index' ? u * 2.0 : u * 1.45))}px`,
+                letterSpacing: variant === 'index' ? '0.02em' : '0.08em',
+                textTransform: 'uppercase',
+                opacity: hasPair && variant !== 'index' ? 0.72 : 0.96,
+                flexShrink: 0,
+              }}
+            >
+              {left}
+            </span>
+            {right ? (
+              <span
+                style={{
+                  fontFamily: variant === 'tracklist' ? fontFamilyFor('grotesk') : fontFamilyFor('mono'),
+                  fontWeight: variant === 'tracklist' ? 600 : 500,
+                  fontSize: `${Math.max(11, Math.round(variant === 'tracklist' ? u * 1.7 : u * 1.45))}px`,
+                  letterSpacing: variant === 'tracklist' ? '0.01em' : '0.05em',
+                  textTransform: variant === 'specs' ? 'uppercase' : undefined,
+                  textAlign: 'right',
+                  minWidth: 0,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {right}
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const ArcTextView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const { tokens } = useCanvasStage();
+  const uid = useId().replace(/:/g, '');
+  const pathId = `egaku-arc-${uid}`;
+  const text = String(props.text ?? 'EGAKU STUDIO · EDITION 2026 ·');
+  const shape = String(props.shape ?? 'circle');
+  const font = (props.font as EgakuFont | undefined) ?? 'unbounded';
+  const size = String(props.size ?? 'md');
+  const color = (props.color as string | undefined) ?? 'currentColor';
+  const letterSpacing = (props.letterSpacing as string | undefined) ?? '0.12em';
+  const rotate = Number(props.rotate ?? 0);
+  const metrics = FONT_METRICS[font] ?? FONT_METRICS.unbounded;
+  const u = tokens.unitBase;
+
+  const boxSize =
+    size === 'sm'
+      ? Math.round(u * 18)
+      : size === 'lg'
+      ? Math.round(u * 38)
+      : size === 'xl'
+      ? Math.round(u * 52)
+      : Math.round(u * 26);
+  const fontPx =
+    size === 'sm' ? 16 : size === 'lg' ? 22 : size === 'xl' ? 24 : 18;
+
+  const d =
+    shape === 'arch-top'
+      ? 'M 18,120 A 82,82 0 0,1 182,120'
+      : shape === 'arch-bottom'
+      ? 'M 18,80 A 82,82 0 0,0 182,80'
+      : 'M 100,100 m -74,0 a 74,74 0 1,1 148,0 a 74,74 0 1,1 -148,0';
+
+  const viewBox = shape === 'circle' ? '0 0 200 200' : '0 0 200 140';
+  const aspectHeight = shape === 'circle' ? boxSize : Math.round(boxSize * 0.7);
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="ArcText"
+      data-text-box="true"
+      style={{
+        width: `${boxSize}px`,
+        height: `${aspectHeight}px`,
+        maxWidth: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        transform: rotate !== 0 ? `rotate(${rotate}deg)` : undefined,
+        alignSelf: 'center',
+      }}
+    >
+      <svg
+        viewBox={viewBox}
+        style={{ width: '100%', height: '100%', overflow: 'visible' }}
+      >
+        <defs>
+          <path id={pathId} d={d} fill="none" />
+        </defs>
+        <text
+          fill={color}
+          style={{
+            fontFamily: metrics.fontFamily,
+            fontSize: `${fontPx}px`,
+            fontWeight: metrics.weight,
+            letterSpacing,
+            textTransform: metrics.uppercaseDefault ? 'uppercase' : undefined,
+          }}
+        >
+          <textPath
+            href={`#${pathId}`}
+            startOffset={shape === 'circle' ? '0%' : '50%'}
+            textAnchor={shape === 'circle' ? 'start' : 'middle'}
+          >
+            {text}
+          </textPath>
+        </text>
+      </svg>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
 // Recursive Node Dispatcher
 // ---------------------------------------------------------------------------
 
@@ -2331,6 +2810,8 @@ export const RenderGraphicNode: React.FC<{
       return <LayeredStageView props={props} nodeId={id} />;
     case 'BentoPoster':
       return <BentoPosterView props={props} nodeId={id} />;
+    case 'GlassCard':
+      return <GlassCardView props={props} nodeId={id} />;
     case 'DisplayType':
       return <DisplayTypeView props={props} nodeId={id} />;
     case 'VerticalType':
@@ -2341,6 +2822,10 @@ export const RenderGraphicNode: React.FC<{
       return <KineticRepeatView props={props} nodeId={id} />;
     case 'MetaStrip':
       return <MetaStripView props={props} nodeId={id} />;
+    case 'ArcText':
+      return <ArcTextView props={props} nodeId={id} />;
+    case 'SpecTable':
+      return <SpecTableView props={props} nodeId={id} />;
     case 'PhotoFrame':
       return (
         <PhotoFrameView
@@ -2353,6 +2838,8 @@ export const RenderGraphicNode: React.FC<{
       return <IconMarkView props={props} nodeId={id} />;
     case 'GeoShape':
       return <GeoShapeView props={props} nodeId={id} />;
+    case 'AuraMesh':
+      return <AuraMeshView props={props} nodeId={id} />;
     case 'BarcodeTag':
       return <BarcodeTagView props={props} nodeId={id} />;
     case 'StickerBadge':
@@ -2385,11 +2872,15 @@ function bodyWeightForNode(node: ElementNode, format: CanvasFormat): number {
       return 1.5;
     case 'BentoPoster':
       return 1.25;
+    case 'GlassCard':
+      return 1.1;
     case 'SplitPanels':
       return 1.25;
     case 'EditorialGrid':
       return nodeContainsVisualHero(inner) ? 1.15 : 0;
     case 'PhotoFrame':
+      return 1;
+    case 'AuraMesh':
       return 1;
     case 'LogoLockup':
       return format === 'logo-1x1' ? 1.15 : 0;

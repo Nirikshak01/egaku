@@ -2,7 +2,7 @@ import React from 'react';
 import type { DuotoneFilter } from './types';
 
 export interface DuotoneStops {
-  id: Exclude<DuotoneFilter, 'none'>;
+  id: Exclude<DuotoneFilter, 'none' | 'dither-mono' | 'chromatic' | 'matte-frame'>;
   shadow: [number, number, number];
   mid: [number, number, number];
   highlight: [number, number, number];
@@ -59,7 +59,7 @@ export function getDuotoneFilterId(
   duotone?: DuotoneFilter,
   idPrefix = 'egaku'
 ): string | undefined {
-  if (!duotone || duotone === 'none') return undefined;
+  if (!duotone || duotone === 'none' || duotone === 'matte-frame') return undefined;
   return `${idPrefix}-duotone-${duotone}`;
 }
 
@@ -140,6 +140,65 @@ export const SvgFilters: React.FC<{ idPrefix?: string }> = ({ idPrefix = 'egaku'
             </feComponentTransfer>
           </filter>
         ))}
+
+        {/* High-contrast bitmap / threshold print texture */}
+        <filter
+          id={`${idPrefix}-duotone-dither-mono`}
+          colorInterpolationFilters="sRGB"
+          x="0%"
+          y="0%"
+          width="100%"
+          height="100%"
+        >
+          <feColorMatrix type="saturate" values="0" result="gray" />
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.95"
+            numOctaves={1}
+            seed={7}
+            result="grain"
+          />
+          <feColorMatrix type="saturate" values="0" in="grain" result="monoGrain" />
+          <feBlend in="gray" in2="monoGrain" mode="hard-light" result="dithered" />
+          <feComponentTransfer in="dithered">
+            <feFuncR type="discrete" tableValues="0.06 0.14 0.52 0.92 0.98" />
+            <feFuncG type="discrete" tableValues="0.06 0.14 0.52 0.92 0.98" />
+            <feFuncB type="discrete" tableValues="0.06 0.14 0.52 0.92 0.98" />
+          </feComponentTransfer>
+        </filter>
+
+        {/* Subtle RGB chromatic aberration split */}
+        <filter
+          id={`${idPrefix}-duotone-chromatic`}
+          colorInterpolationFilters="sRGB"
+          x="-2%"
+          y="-2%"
+          width="104%"
+          height="104%"
+        >
+          <feColorMatrix
+            type="matrix"
+            in="SourceGraphic"
+            values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+            result="redChan"
+          />
+          <feOffset in="redChan" dx="5" dy="0" result="redShift" />
+          <feColorMatrix
+            type="matrix"
+            in="SourceGraphic"
+            values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+            result="greenChan"
+          />
+          <feColorMatrix
+            type="matrix"
+            in="SourceGraphic"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+            result="blueChan"
+          />
+          <feOffset in="blueChan" dx="-5" dy="0" result="blueShift" />
+          <feBlend in="redShift" in2="greenChan" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blueShift" mode="screen" />
+        </filter>
       </defs>
     </svg>
   );
