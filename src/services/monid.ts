@@ -7,6 +7,8 @@ import {
 import {
   isSafeImageUrl,
   searchPublicVisualAssets,
+  type ImageOrientation,
+  type ImageSourcePreference,
   type PublicAssetItem,
 } from './publicAssets';
 
@@ -56,6 +58,10 @@ export interface MonidResearchOptions {
   approvePaidRun?: (request: PaidRunApprovalRequest) => Promise<boolean> | boolean;
   /** Optional live trace callback while Discover → Inspect → Run progresses. */
   onTrace?: (trace: MonidTraceStep[]) => void;
+  /** Target canvas orientation for fallback image searches. */
+  orientation?: ImageOrientation;
+  /** Preferred public image source when explicitly requested by user prompt. */
+  preferredSource?: ImageSourcePreference;
 }
 
 export interface MonidResearchBundle {
@@ -822,7 +828,11 @@ export async function researchWithMonid(
     } catch (err) {
       const fallback = await searchPublicVisualAssets(
         cleanQuery || cleanUrl || 'editorial design',
-        { preferWallhaven: true }
+        {
+          preferWallhaven: true,
+          orientation: options?.orientation,
+          preferredSource: options?.preferredSource,
+        }
       );
       const durationMs = Math.round(nowMs() - startedAt);
       const errMsg = err instanceof Error ? err.message : 'fallback';
@@ -859,6 +869,8 @@ export async function researchWithMonid(
     cleanQuery || (cleanUrl ? safeHostname(cleanUrl) : undefined) || 'editorial photography';
   const publicRes = await searchPublicVisualAssets(searchTopic, {
     preferWallhaven: true,
+    orientation: options?.orientation,
+    preferredSource: options?.preferredSource,
   });
   const durationMs = Math.round(nowMs() - startedAt);
   addTrace({

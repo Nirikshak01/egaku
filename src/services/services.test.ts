@@ -615,8 +615,8 @@ test('Schema introspection derives inspector fields from Zod component schemas',
 
 
 
-test('Phase 3 presets: 12 recipes with >=3 real Wallhaven anime posters and credits', () => {
-  assert.equal(EGAKU_PRESETS.length, 12);
+test('Sprint 2B + Phase B presets: 64 recipes with >=3 real Wallhaven anime posters and credits', () => {
+  assert.equal(EGAKU_PRESETS.length, 64);
   const animePresets = EGAKU_PRESETS.filter(
     (p) => p.id.startsWith('anime-') && p.program.includes('https://w.wallhaven.cc/full/')
   );
@@ -629,7 +629,7 @@ test('Phase 3 presets: 12 recipes with >=3 real Wallhaven anime posters and cred
     'each anime recipe should preserve its source credit URL'
   );
   const ids = new Set(EGAKU_PRESETS.map((p) => p.id));
-  assert.equal(ids.size, 12);
+  assert.equal(ids.size, 64);
 });
 
 test('PhotoFrame cutout prop is schema-backed, serializable, and preserves existing props', () => {
@@ -702,6 +702,28 @@ test('Generator selects recipes, repairs once, patches changed statements, and b
   assert.ok(controlsReq.userPrompt.includes('DesignControls('));
   assert.ok(controlsReq.userPrompt.includes('3 short, bold alternative headlines'));
   assert.ok(controlsReq.systemPrompt.includes('no Canvas'));
+
+  const stripped = stripOpenUIFences(
+    '// PLAN: Skeleton = Vinyl Sleeve\n// PLAN: Fonts = unbounded + playfair + mono\nroot = Canvas("square-1x1")'
+  );
+  assert.ok(!stripped.includes('// PLAN:'));
+  assert.ok(stripped.startsWith('root = Canvas('));
+
+  const freshSys = buildArtDirectorSystemPrompt({
+    mode: 'generate',
+    format: 'square-1x1',
+    prompt: 'minimalist vinyl album cover with obi strip',
+    recipe: {
+      id: EGAKU_PRESETS[0].id,
+      title: EGAKU_PRESETS[0].title,
+      category: EGAKU_PRESETS[0].category,
+      format: EGAKU_PRESETS[0].format,
+      description: EGAKU_PRESETS[0].description,
+      program: EGAKU_PRESETS[0].program,
+    },
+  });
+  assert.ok(freshSys.includes('ART DIRECTOR SKILL'));
+  assert.ok(!freshSys.includes('KUNSTHALLE BASEL'), 'Fresh mode must never clone preset verbatim');
 });
 
 test('Generative controls parse a small OpenUI Lang panel and edit program code', () => {

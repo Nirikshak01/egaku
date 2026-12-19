@@ -428,9 +428,35 @@ export function derivePublicSearchQuery(rawQuery: string): string {
   return clean.split(' ').filter(Boolean).slice(0, 6).join(' ');
 }
 
+export type ImageOrientation = 'portrait' | 'landscape' | 'square';
+export type ImageSourcePreference = 'wallhaven' | 'unsplash' | 'openverse' | 'wikimedia';
+
+export function formatToOrientation(
+  format?: string
+): ImageOrientation {
+  if (format === 'thumb-16x9' || format === 'banner-3x1') return 'landscape';
+  if (format === 'square-1x1' || format === 'logo-1x1') return 'square';
+  return 'portrait';
+}
+
+export function detectPreferredImageSource(
+  prompt: string
+): ImageSourcePreference | undefined {
+  const lower = prompt.toLowerCase();
+  if (/\bwallhaven\b/.test(lower)) return 'wallhaven';
+  if (/\bunsplash\b/.test(lower)) return 'unsplash';
+  if (/\bopenverse\b/.test(lower)) return 'openverse';
+  if (/\bwikimedia\b|\bcommons\b/.test(lower)) return 'wikimedia';
+  return undefined;
+}
+
 export interface PublicVisualSearchOptions {
   /** When true (Monid failure fallback), Wallhaven is tried before other sources. */
   preferWallhaven?: boolean;
+  /** Target canvas orientation so landscape/square designs don't get portrait crops. */
+  orientation?: ImageOrientation;
+  /** Prioritize a specific provider when explicitly requested in the prompt. */
+  preferredSource?: ImageSourcePreference;
   settings?: PublicAssetSettings;
 }
 
@@ -444,18 +470,23 @@ export async function searchPublicVisualAssets(
   const settings = options.settings ?? loadPublicAssetSettings();
   const clean = derivePublicSearchQuery(rawQuery);
   const preferIllustration = isIllustrationQuery(rawQuery);
-  const wallhavenCategories = preferIllustration ? '010' : '100';
+  const orientation: ImageOrientation = options.orientation ?? 'portrait';
+  const wallhavenCategories = preferIllustration
+    ? '010'
+    : options.preferredSource === 'wallhaven'
+    ? '110'
+    : '100';
 
   const [wallhaven, unsplash, openverse, wikimedia] = await Promise.all([
     settings.wallhavenEnabled
       ? searchWallhavenImages(clean, {
-          orientation: 'portrait',
+          orientation,
           categories: wallhavenCategories,
         }).catch(() => [] as PublicAssetItem[])
       : Promise.resolve([] as PublicAssetItem[]),
     settings.unsplashEnabled && settings.unsplashAccessKey.trim()
       ? searchUnsplashImages(clean, {
-          orientation: 'portrait',
+          orientation,
           perPage: 12,
           accessKey: settings.unsplashAccessKey,
         }).catch(() => [] as PublicAssetItem[])
@@ -487,21 +518,26 @@ export async function searchPublicVisualAssets(
     return { items: merged, toolsUsed: used };
   };
 
-  if (options.preferWallhaven || preferIllustration) {
-    return mergeSources([
-      { label: 'wallhaven', items: wallhaven },
-      { label: 'unsplash', items: unsplash },
-      { label: 'openverse/images', items: openverse },
-      { label: 'wikimedia/commons', items: wikimedia },
-    ]);
-  }
+  const byKey: Record<ImageSourcePreference, { label: string; items: PublicAssetItem[] }> = {
+    wallhaven: { label: 'wallhaven', items: wallhaven },
+    unsplash: { label: 'unsplash', items: unsplash },
+    openverse: { label: 'openverse/images', items: openverse },
+    wikimedia: { label: 'wikimedia/commons', items: wikimedia },
+  };
 
-  return mergeSources([
-    { label: 'unsplash', items: unsplash },
-    { label: 'wallhaven', items: wallhaven },
-    { label: 'openverse/images', items: openverse },
-    { label: 'wikimedia/commons', items: wikimedia },
-  ]);
+  const defaultOrder: ImageSourcePreference[] =
+    options.preferWallhaven || preferIllustration
+      ? ['wallhaven', 'unsplash', 'openverse', 'wikimedia']
+      : ['unsplash', 'wallhaven', 'openverse', 'wikimedia'];
+
+  const ordered = options.preferredSource
+    ? [
+        options.preferredSource,
+        ...defaultOrder.filter((key) => key !== options.preferredSource),
+      ]
+    : defaultOrder;
+
+  return mergeSources(ordered.map((key) => byKey[key]));
 }
 
 /**
