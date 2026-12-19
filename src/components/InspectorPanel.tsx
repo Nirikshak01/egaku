@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { RotateCcw, Scan, X } from 'lucide-react';
+import { ChevronDown, RotateCcw, Scan, X } from 'lucide-react';
 import type { ElementNode, ParseResult } from '@openuidev/lang-core';
 import {
   extractStatementLineMap,
@@ -19,7 +19,11 @@ import {
 } from '../engine/treeOps';
 import type { CanvasFormat, DuotoneFilter, ParseDiagnostic } from '../engine/types';
 import { FORMAT_SPECS } from '../engine/types';
+import type { MonidResearchBundle } from '../services/monid';
 import { CodeEditor } from './CodeEditor';
+import { AssetSearchPanel, MonidTracePanel } from './ResearchPanels';
+
+export type InspectorTab = 'inspect' | 'code' | 'monid' | 'assets';
 
 const DUOTONE_OPTIONS: Array<{ id: DuotoneFilter; label: string }> = [
   { id: 'none', label: 'Natural' },
@@ -83,19 +87,22 @@ const FieldControl: React.FC<{
     return (
       <label className="block space-y-1">
         {label}
-        <select
-          value={value === null || value === undefined ? '' : String(value)}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
-          className="w-full px-2 py-1.5 text-[11px] bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none cursor-pointer disabled:opacity-50"
-        >
-          {!field.required ? <option value="">Default</option> : null}
-          {(field.options ?? []).map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            value={value === null || value === undefined ? '' : String(value)}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+            className="w-full appearance-none pl-2.5 pr-8 py-1.5 text-xs rounded-lg bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus:bg-[var(--surface)] focus:border-[var(--accent)] focus:outline-none cursor-pointer transition-colors disabled:opacity-50"
+          >
+            {!field.required ? <option value="">Default</option> : null}
+            {(field.options ?? []).map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+        </div>
       </label>
     );
   }
@@ -119,24 +126,27 @@ const FieldControl: React.FC<{
                 if (e.target.value === '') onChange(null);
                 else if (Number.isFinite(n)) onChange(n);
               }}
-              className="flex-1 min-w-0 px-2 py-1.5 text-[11px] tabular-nums bg-[var(--wall)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-50"
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-xs tabular-nums rounded-lg bg-[var(--wall)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus:bg-[var(--surface)] focus:border-[var(--accent)] focus:outline-none transition-colors disabled:opacity-50"
             />
-            <select
-              value=""
-              disabled={disabled}
-              onChange={(e) => {
-                if (e.target.value) onChange(e.target.value);
-              }}
-              className="px-1.5 py-1.5 text-[11px] bg-[var(--wall)] border border-[var(--line)] cursor-pointer"
-              title="Switch to preset value"
-            >
-              <option value="">Preset…</option>
-              {(field.options ?? []).map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <div className="relative shrink-0">
+              <select
+                value=""
+                disabled={disabled}
+                onChange={(e) => {
+                  if (e.target.value) onChange(e.target.value);
+                }}
+                className="appearance-none pl-2 pr-6 py-1.5 text-xs rounded-lg bg-[var(--wall)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus:border-[var(--accent)] focus:outline-none cursor-pointer transition-colors"
+                title="Switch to preset value"
+              >
+                <option value="">Preset</option>
+                {(field.options ?? []).map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3 h-3 text-[var(--muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
         </label>
       );
@@ -145,25 +155,28 @@ const FieldControl: React.FC<{
       <label className="block space-y-1">
         {label}
         <div className="flex items-center gap-1.5">
-          <select
-            value={value === null || value === undefined ? '' : String(value)}
-            disabled={disabled}
-            onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
-            className="flex-1 min-w-0 px-2 py-1.5 text-[11px] bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none cursor-pointer disabled:opacity-50"
-          >
-            {!field.required ? <option value="">Default</option> : null}
-            {(field.options ?? []).map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="relative flex-1 min-w-0">
+            <select
+              value={value === null || value === undefined ? '' : String(value)}
+              disabled={disabled}
+              onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+              className="w-full appearance-none pl-2.5 pr-8 py-1.5 text-xs rounded-lg bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus:bg-[var(--surface)] focus:border-[var(--accent)] focus:outline-none cursor-pointer transition-colors disabled:opacity-50"
+            >
+              {!field.required ? <option value="">Default</option> : null}
+              {(field.options ?? []).map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+          </div>
           {field.allowNumber ? (
             <button
               type="button"
               disabled={disabled}
               onClick={() => onChange(field.min ?? 0)}
-              className="px-2 py-1.5 text-[10px] bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--ink)] cursor-pointer disabled:opacity-50"
+              className="px-2.5 py-1.5 text-[11px] font-medium rounded-lg bg-[var(--surface)] text-[var(--muted)] border border-[var(--line)] hover:border-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors disabled:opacity-50"
               title="Use a numeric value"
             >
               #
@@ -183,7 +196,7 @@ const FieldControl: React.FC<{
     return (
       <label className="block space-y-1">
         {label}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           {hasRange ? (
             <input
               type="range"
@@ -193,7 +206,7 @@ const FieldControl: React.FC<{
               value={numVal ?? field.min ?? 0}
               disabled={disabled}
               onChange={(e) => onChange(Number(e.target.value))}
-              className="flex-1 min-w-0 accent-[var(--ink)] cursor-pointer disabled:opacity-50"
+              className="egaku-range flex-1 min-w-0 cursor-pointer disabled:opacity-50"
             />
           ) : null}
           <input
@@ -213,7 +226,7 @@ const FieldControl: React.FC<{
               const n = Number(raw);
               if (Number.isFinite(n)) onChange(n);
             }}
-            className={`${hasRange ? 'w-[68px]' : 'w-full'} px-2 py-1.5 text-[11px] tabular-nums bg-[var(--wall)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-50`}
+            className={`${hasRange ? 'w-[64px]' : 'w-full'} px-2 py-1.5 text-xs tabular-nums rounded-lg bg-[var(--wall)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus:bg-[var(--surface)] focus:border-[var(--accent)] focus:outline-none transition-colors disabled:opacity-50`}
           />
         </div>
       </label>
@@ -222,25 +235,28 @@ const FieldControl: React.FC<{
 
   if (field.kind === 'color') {
     const textVal = fieldValueForDisplay(value);
+    const previewHex = normalizeHexForPicker(textVal || '#111111');
     return (
       <label className="block space-y-1">
         {label}
-        <div className="flex items-center gap-1.5">
-          <input
-            type="color"
-            value={normalizeHexForPicker(textVal || '#111111')}
-            disabled={disabled}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-8 h-7 p-0 border border-[var(--line)] bg-[var(--surface)] cursor-pointer disabled:opacity-50"
-            aria-label={`${field.label} color picker`}
-          />
+        <div className="flex items-center gap-2 rounded-lg bg-[var(--wall)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus-within:bg-[var(--surface)] focus-within:border-[var(--accent)] px-1.5 py-1 transition-colors">
+          <div className="relative w-6 h-6 rounded-md overflow-hidden border border-black/15 shrink-0 cursor-pointer">
+            <input
+              type="color"
+              value={previewHex}
+              disabled={disabled}
+              onChange={(e) => onChange(e.target.value)}
+              className="egaku-color-input w-full h-full cursor-pointer disabled:opacity-50 block"
+              aria-label={`${field.label} color picker`}
+            />
+          </div>
           <input
             type="text"
             value={textVal}
             placeholder="auto"
             disabled={disabled}
             onChange={(e) => onChange(e.target.value)}
-            className="flex-1 min-w-0 px-2 py-1.5 text-[11px] bg-[var(--wall)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-50"
+            className="flex-1 min-w-0 py-0.5 text-xs font-mono bg-transparent text-[var(--ink)] focus:outline-none disabled:opacity-50"
           />
         </div>
         {textVal && !HEX_COLOR_RE.test(textVal.trim()) && textVal !== 'transparent' && textVal !== 'currentColor' ? (
@@ -261,7 +277,7 @@ const FieldControl: React.FC<{
           rows={3}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full px-2 py-1.5 text-[11px] leading-relaxed bg-[var(--wall)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none resize-y disabled:opacity-50"
+          className="w-full px-2.5 py-1.5 text-xs leading-relaxed rounded-lg bg-[var(--wall)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus:bg-[var(--surface)] focus:border-[var(--accent)] focus:outline-none resize-y transition-colors disabled:opacity-50"
         />
       </label>
     );
@@ -276,7 +292,7 @@ const FieldControl: React.FC<{
         value={fieldValueForDisplay(value)}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-2 py-1.5 text-[11px] bg-[var(--wall)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-50"
+        className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[var(--wall)] border border-[var(--line)] hover:border-[var(--muted)]/50 focus:bg-[var(--surface)] focus:border-[var(--accent)] focus:outline-none transition-colors disabled:opacity-50"
       />
     </label>
   );
@@ -303,8 +319,19 @@ export interface InspectorPanelProps {
   onTweakDuotone: (duotone: DuotoneFilter) => void;
   onNotify?: (message: string) => void;
   onCloseMobile?: () => void;
-  activeTab?: 'inspect' | 'code';
-  onTabChange?: (tab: 'inspect' | 'code') => void;
+  activeTab?: InspectorTab;
+  onTabChange?: (tab: InspectorTab) => void;
+  // Monid trace & Asset search props
+  brandUrl: string;
+  onChangeBrandUrl: (next: string) => void;
+  monidEnabled: boolean;
+  isResearching: boolean;
+  onRunResearch: () => void;
+  researchBundle: MonidResearchBundle | null;
+  pinnedImageUrls: string[];
+  onTogglePinImage: (url: string) => void;
+  defaultAssetQuery?: string;
+  onInjectAsset: (value: string, kind: 'photo' | 'icon', label?: string) => void;
 }
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -330,10 +357,20 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onCloseMobile,
   activeTab: controlledTab,
   onTabChange,
+  brandUrl,
+  onChangeBrandUrl,
+  monidEnabled,
+  isResearching,
+  onRunResearch,
+  researchBundle,
+  pinnedImageUrls,
+  onTogglePinImage,
+  defaultAssetQuery,
+  onInjectAsset,
 }) => {
-  const [localTab, setLocalTab] = useState<'inspect' | 'code'>('inspect');
+  const [localTab, setLocalTab] = useState<InspectorTab>('inspect');
   const activeTab = controlledTab ?? localTab;
-  const setActiveTab = (next: 'inspect' | 'code') => {
+  const setActiveTab = (next: InspectorTab) => {
     if (onTabChange) onTabChange(next);
     else setLocalTab(next);
   };
@@ -438,43 +475,44 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       className="w-full h-full bg-[var(--surface)] border-l border-[var(--line)] flex flex-col shrink-0 overflow-hidden"
     >
       {/* Tab Header */}
-      <div className="px-3 py-2 border-b border-[var(--line)] flex items-center justify-between gap-2 bg-[var(--surface)] shrink-0">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('inspect')}
-            aria-pressed={activeTab === 'inspect'}
-            className={`px-2.5 py-1 text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-              activeTab === 'inspect'
-                ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                : 'bg-transparent text-[var(--muted)] border-transparent hover:text-[var(--ink)]'
-            }`}
-          >
-            Inspect
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('code')}
-            aria-pressed={activeTab === 'code'}
-            className={`px-2.5 py-1 text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-              activeTab === 'code'
-                ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                : 'bg-transparent text-[var(--muted)] border-transparent hover:text-[var(--ink)]'
-            }`}
-          >
-            Code
-          </button>
+      <div className="px-2.5 py-2 border-b border-[var(--line)] flex items-center justify-between gap-1.5 bg-[var(--surface)] shrink-0">
+        <div className="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar">
+          {(
+            [
+              { id: 'inspect', label: 'Inspect' },
+              { id: 'code', label: 'Code' },
+              { id: 'monid', label: 'Monid trace' },
+              { id: 'assets', label: 'Asset search' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              aria-pressed={activeTab === t.id}
+              data-testid={`right-tab-${t.id}`}
+              className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === t.id
+                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                  : 'bg-transparent text-[var(--muted)] hover:bg-[var(--wall)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onResetPreset}
-            aria-label="Reset preset code"
-            className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-            title="Reset to preset"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {activeTab === 'inspect' || activeTab === 'code' ? (
+            <button
+              type="button"
+              onClick={onResetPreset}
+              aria-label="Reset preset code"
+              className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              title="Reset to preset"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
           {onCloseMobile ? (
             <button
               type="button"
@@ -498,6 +536,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           lineCount={stats.lineCount}
           nodeCount={stats.componentCount}
           onNotify={onNotify}
+        />
+      ) : activeTab === 'monid' ? (
+        <MonidTracePanel
+          brandUrl={brandUrl}
+          onChangeBrandUrl={onChangeBrandUrl}
+          monidEnabled={monidEnabled}
+          isResearching={isResearching}
+          onRunResearch={onRunResearch}
+          researchBundle={researchBundle}
+          pinnedImageUrls={pinnedImageUrls}
+          onTogglePinImage={onTogglePinImage}
+          onInjectAsset={onInjectAsset}
+        />
+      ) : activeTab === 'assets' ? (
+        <AssetSearchPanel
+          defaultQuery={defaultAssetQuery}
+          onInjectAsset={onInjectAsset}
         />
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto">
@@ -668,11 +723,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
             ) : null}
 
-            <div className="pt-2 border-t border-[var(--line)] space-y-1.5">
+            <div className="pt-3 border-t border-[var(--line)] space-y-2">
               <div className="text-[11px] font-semibold text-[var(--ink)]">
                 Apply duotone to all photos
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {DUOTONE_OPTIONS.map((opt) => {
                   const active = stats.duotone === opt.id;
                   return (
@@ -682,10 +737,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       disabled={hasErrors}
                       onClick={() => onTweakDuotone(opt.id)}
                       aria-pressed={active}
-                      className={`px-2 py-1 text-[10px] font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
+                      className={`px-2.5 py-1.5 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer disabled:opacity-50 ${
                         active
-                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                          : 'bg-[var(--wall)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--ink)]'
+                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]'
+                          : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--wall)] hover:border-[var(--muted)]/50'
                       }`}
                     >
                       {opt.label}
@@ -697,25 +752,25 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </div>
 
           {/* Program footprint + breakdown */}
-          <div className="p-3.5 space-y-2.5">
-            <div className="p-2.5 bg-[var(--wall)] border border-[var(--line)] space-y-1">
-              <div className="text-[10px] text-[var(--muted)] tabular-nums">
+          <div className="p-3.5 space-y-3">
+            <div className="p-3 rounded-lg bg-[var(--wall)] border border-[var(--line)] space-y-1">
+              <div className="text-[10px] font-medium text-[var(--muted)]">
                 Program footprint
               </div>
-              <div className="text-[11px] font-semibold text-[var(--ink)] tabular-nums">
+              <div className="text-xs font-semibold text-[var(--ink)] tabular-nums">
                 {stats.lineCount} lines · {stats.componentCount} nodes · {order.length} statements
               </div>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="text-[11px] font-semibold text-[var(--ink)]">Parsed component tree</div>
-              <div className="divide-y divide-[var(--line)] border border-[var(--line)]">
+              <div className="rounded-lg overflow-hidden divide-y divide-[var(--line)] border border-[var(--line)]">
                 {stats.componentBreakdown.map((item) => (
                   <div
                     key={item.name}
-                    className="px-2.5 py-1 flex items-center justify-between text-[11px] bg-[var(--surface)]"
+                    className="px-3 py-1.5 flex items-center justify-between text-[11px] bg-[var(--surface)] hover:bg-[var(--wall)]/60 transition-colors"
                   >
-                    <span className="text-[var(--ink)]">{item.name}</span>
-                    <span className="text-[var(--muted)] tabular-nums">×{item.count}</span>
+                    <span className="text-[var(--ink)] font-medium">{item.name}</span>
+                    <span className="text-[var(--muted)] font-mono text-[10px] tabular-nums">×{item.count}</span>
                   </div>
                 ))}
               </div>

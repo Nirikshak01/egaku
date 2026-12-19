@@ -85,6 +85,7 @@ export interface CanvasEditorOverlayProps {
   zoom: number;
   formatSpec: FormatSpec;
   cropMode: boolean;
+  panMode?: boolean;
   disabled?: boolean;
   onSelect: (nodeId: string | null) => void;
   onAdjust: (nodeId: string, patch: AdjustPatch) => void;
@@ -150,7 +151,7 @@ function editableTextProp(node: ElementNode): string | null {
   if (type === 'PhotoFrame') return 'overlayText';
   if (
     typeof node.props?.text === 'string' ||
-    ['DisplayType', 'VerticalType', 'EditorialCopy', 'KineticRepeat', 'StickerBadge'].includes(type)
+    ['DisplayType', 'VerticalType', 'EditorialCopy', 'KineticRepeat', 'StickerBadge', 'ArcText'].includes(type)
   ) {
     return 'text';
   }
@@ -478,7 +479,7 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
 
     const onPointerDown = (e: PointerEvent) => {
       const p = propsRef.current;
-      if (p.disabled) return;
+      if (p.disabled || p.panMode) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const target = e.target as HTMLElement;
       // Crop mode hit layer sits above all sibling layers so the selected
@@ -528,7 +529,7 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
 
     const onDblClick = (e: MouseEvent) => {
       const p = propsRef.current;
-      if (p.disabled) return;
+      if (p.disabled || p.panMode) return;
       const target = e.target as HTMLElement;
       if (isEditorUi(target)) return;
       const artboard = getArtboard();
@@ -719,7 +720,7 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
 
     const onWheel = (e: WheelEvent) => {
       const p = propsRef.current;
-      if (!p.cropMode || p.disabled) return;
+      if (!p.cropMode || p.disabled || p.panMode) return;
       const selectedId = p.selectedNodeId;
       if (!selectedId || selectedId === 'root' || !p.root) return;
       const node = findNodeById(p.root, selectedId);
@@ -818,7 +819,8 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
     Boolean(selectedNodeId) &&
     selectedNodeId !== 'root' &&
     selectedNode?.typeName !== 'Canvas' &&
-    !disabled;
+    !disabled &&
+    !props.panMode;
   const isCropTarget = Boolean(
     cropMode && selectedNode && selectedNode.typeName === 'PhotoFrame'
   );

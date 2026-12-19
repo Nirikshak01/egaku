@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   Loader2,
@@ -9,7 +11,6 @@ import {
   Trash2,
   Wifi,
   X,
-  AlertTriangle,
 } from 'lucide-react';
 import {
   PROVIDER_PRESETS,
@@ -58,6 +59,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   initialTab = 'llm',
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
   const [showMonidKey, setShowMonidKey] = useState(false);
   const [showUnsplashKey, setShowUnsplashKey] = useState(false);
@@ -233,71 +235,86 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-modal-title"
-        className="w-full max-w-2xl bg-[var(--wall)] text-[var(--ink)] border border-[var(--ink)]/25 flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] rounded-xl overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Modal Header */}
-        <div className="px-5 py-3.5 border-b border-[var(--ink)]/12 flex items-center justify-between gap-4">
-          <div>
-            <h2 id="settings-modal-title" className="text-base font-bold tracking-tight">
-              Provider & asset settings
-            </h2>
-          </div>
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--line)] bg-[var(--surface)] flex items-center justify-between gap-4 shrink-0">
+          <h2 id="settings-modal-title" className="text-sm sm:text-base font-bold tracking-tight">
+            Provider &amp; asset settings
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings modal"
-            className="p-1.5 text-[var(--ink)]/70 hover:text-[var(--ink)] border border-transparent hover:border-[var(--ink)]/15 cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--wall)] cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Privacy Trust Badge */}
-        <div className="px-5 py-3 border-b border-[var(--ink)]/12 bg-[var(--wall-strong)] flex items-start gap-3 text-xs text-[var(--ink)]">
-          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[var(--ink)]" />
-          <p className="leading-relaxed">
-            <span className="font-semibold">Browser-only key storage</span> — your API keys are
-            stored only in your browser&apos;s <code className="font-mono">localStorage</code>. egaku
-            is a static web page with no backend: every request goes directly from your browser
-            (your IP) to the provider you choose, and keys are never sent to or stored by egaku.
-          </p>
+        {/* Collapsible Privacy Trust FAQ */}
+        <div className="border-b border-[var(--line)] bg-[var(--wall-strong)] shrink-0">
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen((v) => !v)}
+            aria-expanded={privacyOpen}
+            className="rounded-none w-full px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2 text-left text-xs text-[var(--ink)] hover:bg-[var(--surface)]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-[var(--surface)]/60"
+          >
+            <span className="flex items-center gap-2 min-w-0 font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" />
+              <span className="truncate">Browser-only key storage</span>
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 shrink-0 text-[var(--muted)] transition-transform duration-150 ${
+                privacyOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+          {privacyOpen ? (
+            <div className="px-4 sm:px-5 pb-3 pt-0.5 text-[11px] leading-relaxed text-[var(--muted)]">
+              Your API keys are stored only in your browser&apos;s{' '}
+              <code className="font-mono text-[var(--ink)]">localStorage</code>. egaku is a{' '}
+              static web page with no backend: every request goes directly from your browser (your
+              IP) to the provider you choose, and keys are never sent to or stored by egaku.
+            </div>
+          ) : null}
         </div>
 
         {/* Modal Section Tabs */}
-        <div className="px-5 pt-3 border-b border-[var(--ink)]/12 flex items-center gap-2 overflow-x-auto">
+        <div className="px-3 sm:px-5 border-b border-[var(--line)] grid grid-cols-3 sm:flex sm:items-center sm:gap-2 bg-[var(--surface)] shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('llm')}
-            className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`rounded-none px-3 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap cursor-pointer text-center focus-visible:outline-none focus-visible:bg-[var(--wall)] ${
               activeTab === 'llm'
-                ? 'border-[var(--ink)] text-[var(--ink)]'
-                : 'border-transparent text-[var(--ink)]/60 hover:text-[var(--ink)]'
+                ? 'border-[var(--accent)] text-[var(--ink)]'
+                : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
-            LLM providers (BYOK)
+            LLM
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('monid')}
-            className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`rounded-none px-3 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap cursor-pointer text-center focus-visible:outline-none focus-visible:bg-[var(--wall)] ${
               activeTab === 'monid'
-                ? 'border-[var(--ink)] text-[var(--ink)]'
-                : 'border-transparent text-[var(--ink)]/60 hover:text-[var(--ink)]'
+                ? 'border-[var(--accent)] text-[var(--ink)]'
+                : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
-            Monid integration
+            Monid
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('images')}
             data-testid="settings-tab-images"
-            className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`rounded-none px-3 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap cursor-pointer text-center focus-visible:outline-none focus-visible:bg-[var(--wall)] ${
               activeTab === 'images'
-                ? 'border-[var(--ink)] text-[var(--ink)]'
-                : 'border-transparent text-[var(--ink)]/60 hover:text-[var(--ink)]'
+                ? 'border-[var(--accent)] text-[var(--ink)]'
+                : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
-            Image sources
+            Image
           </button>
         </div>
 
@@ -318,10 +335,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         onClick={() => handleSwitchProvider(preset.id)}
                         aria-pressed={selected}
-                        className={`px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+                        className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
                           selected
-                            ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                            : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--ink)]/15 hover:border-[var(--ink)]/45'
+                            ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]'
+                            : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--muted)]'
                         }`}
                       >
                         {preset.name}
@@ -793,24 +810,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-[var(--ink)]/12 flex items-center justify-between gap-4 text-xs">
+        <div className="px-4 sm:px-5 py-3 border-t border-[var(--line)] bg-[var(--surface)] flex items-center justify-between gap-3 text-xs shrink-0">
           {activeTab === 'images' ? (
-            <span className="text-[var(--ink)]/60">
-              Active sources:{' '}
+            <span className="text-[var(--muted)] min-w-0 truncate">
+              Active:{' '}
               <span className="font-semibold text-[var(--ink)]">
                 {describeActiveAssetSources(assetSettings).join(', ') || 'none'}
               </span>
             </span>
           ) : (
-            <span className="text-[var(--ink)]/60">
-              Active: <span className="font-semibold text-[var(--ink)]">{activePreset.name}</span> ·{' '}
-              <span className="font-mono">{activeConfig.model || activePreset.defaultModel}</span>
+            <span className="text-[var(--muted)] min-w-0 truncate">
+              <span className="font-semibold text-[var(--ink)]">{activePreset.name}</span> ·{' '}
+              <span className="font-mono text-[11px]">{activeConfig.model || activePreset.defaultModel}</span>
             </span>
           )}
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 font-semibold border border-[var(--ink)] bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] cursor-pointer whitespace-nowrap"
+            className="px-4 py-1.5 rounded-lg font-semibold bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] cursor-pointer whitespace-nowrap shrink-0"
           >
             Done
           </button>

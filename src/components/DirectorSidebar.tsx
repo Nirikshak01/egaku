@@ -1,14 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { Icon } from '@iconify/react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Check,
-  Compass,
-  ExternalLink,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  ImagePlus,
   Loader2,
   Plus,
-  Search,
   Square,
-  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -16,101 +14,42 @@ import type {
   LayoutOption,
   PaletteOption,
 } from '../services/designControls';
-import type { MonidResearchBundle } from '../services/monid';
-import {
-  searchIconifyIcons,
-  searchPublicVisualAssets,
-  type IconSearchItem,
-  type PublicAssetItem,
-} from '../services/publicAssets';
 
-export interface StyleModifier {
+export interface AttachedImageItem {
   id: string;
-  label: string;
-  snippet: string;
+  ref: string;
+  name: string;
+  previewUrl: string;
 }
 
-export const QUICK_STYLE_MODIFIERS: StyleModifier[] = [
-  {
-    id: 'swiss-editorial',
-    label: 'Swiss Editorial',
-    snippet: 'Swiss Bauhaus grid, Anton condensed headline, hairline dividers, CMYK crop marks',
-  },
-  {
-    id: 'manga-cinema',
-    label: 'Manga Cinema',
-    snippet: 'Tokyo noir crimson duotone, split cinema panels, vertical Japanese spine type',
-  },
-  {
-    id: 'text-behind-subject',
-    label: 'Text Behind Subject',
-    snippet: 'LayeredStage text-behind-subject depth, bold stretched display type behind focal photo',
-  },
-  {
-    id: 'grid-car-editorial',
-    label: 'Automotive Grid',
-    snippet: '4-column SplitPanels automotive poster, mono-contrast grade, technical chassis spec strip',
-  },
-  {
-    id: 'food-promo-poster',
-    label: 'Food Promo',
-    snippet: 'Warm culinary editorial, KineticRepeat backdrop, arch-clipped dish photography, starburst promo sticker',
-  },
-  {
-    id: 'hardware-mixed-media',
-    label: 'Hardware Ad',
-    snippet: 'Industrial product monograph, JetBrains Mono technical telemetry, high-contrast studio lighting',
-  },
-  {
-    id: 'youtube-thumbnail',
-    label: 'YouTube Thumbnail',
-    snippet: 'High-contrast 16:9 YouTube thumbnail with bold display type, focal subject frame, and mono info strip',
-  },
-  {
-    id: 'minimalist-logo-sheet',
-    label: 'Minimalist Logo',
-    snippet: 'BentoPoster brand identity sheet with LogoLockup variations, IconMark glyphs, blueprint grid',
-  },
-  {
-    id: 'anime-neon-split',
-    label: 'Anime Neon Split',
-    snippet: 'Anime neon split poster, crimson-noir Wallhaven key art, vertical Japanese spine type, midnight screening metadata',
-  },
-  {
-    id: 'anime-arch-cover',
-    label: 'Anime Arch Cover',
-    snippet: 'Anime art magazine cover with arch-clipped Wallhaven illustration, echo typography backdrop, ruby sticker callout',
-  },
-  {
-    id: 'anime-bento-zine',
-    label: 'Anime Bento Zine',
-    snippet: 'Anime editorial zine with modular BentoPoster grid, real Wallhaven illustration, barcode colophon',
-  },
-  {
-    id: 'manifesto-story-type',
-    label: 'Manifesto Story',
-    snippet: 'Vertical 9:16 kinetic typography manifesto story with repeated display bands and swiss grid counterweight',
-  },
-];
+export interface ChatMessageItem {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  mode?: 'generate' | 'refine';
+  images?: AttachedImageItem[];
+  tone?: 'default' | 'error' | 'success';
+  planLines?: string[];
+  planSource?: 'ai' | 'blueprint';
+  timestamp: number;
+}
 
 export interface DirectorSidebarProps {
   prompt: string;
   onChangePrompt: (next: string) => void;
-  brandUrl: string;
-  onChangeBrandUrl: (next: string) => void;
   mode: 'generate' | 'refine';
   onChangeMode: (next: 'generate' | 'refine') => void;
+  messages: ChatMessageItem[];
+  attachedImages: AttachedImageItem[];
+  uploadingImage?: boolean;
+  onUploadImages: (files: FileList | File[]) => void;
+  onRemoveAttachedImage: (id: string) => void;
+  onUseImageOnCanvas: (img: AttachedImageItem) => void;
   isGenerating: boolean;
   isResearching: boolean;
   streamedChars: number;
-  onGenerate: (e?: React.FormEvent) => void;
+  onSend: (e?: React.FormEvent) => void;
   onCancelStream: () => void;
-  onRunResearch: () => void;
-  monidEnabled: boolean;
-  researchBundle: MonidResearchBundle | null;
-  pinnedImageUrls: string[];
-  onTogglePinImage: (url: string) => void;
-  onInjectAsset: (value: string, kind: 'photo' | 'icon', label?: string) => void;
   designControls: DesignControlsSet | null;
   controlsBusy?: boolean;
   onApplyHeadline: (headline: string) => void;
@@ -122,21 +61,19 @@ export interface DirectorSidebarProps {
 export const DirectorSidebar: React.FC<DirectorSidebarProps> = ({
   prompt,
   onChangePrompt,
-  brandUrl,
-  onChangeBrandUrl,
   mode,
   onChangeMode,
+  messages,
+  attachedImages,
+  uploadingImage = false,
+  onUploadImages,
+  onRemoveAttachedImage,
+  onUseImageOnCanvas,
   isGenerating,
   isResearching,
   streamedChars,
-  onGenerate,
+  onSend,
   onCancelStream,
-  onRunResearch,
-  monidEnabled,
-  researchBundle,
-  pinnedImageUrls,
-  onTogglePinImage,
-  onInjectAsset,
   designControls,
   controlsBusy,
   onApplyHeadline,
@@ -144,98 +81,92 @@ export const DirectorSidebar: React.FC<DirectorSidebarProps> = ({
   onApplyLayout,
   onCloseMobile,
 }) => {
-  const [drawerTab, setDrawerTab] = useState<'trace' | 'search'>('trace');
   const [selectedHeadline, setSelectedHeadline] = useState<string | null>(null);
   const [selectedPalette, setSelectedPalette] = useState<string | null>(null);
   const [selectedLayout, setSelectedLayout] = useState<string | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSelectedHeadline(null);
     setSelectedPalette(null);
     setSelectedLayout(null);
   }, [designControls]);
-  const [searchMode, setSearchMode] = useState<'photos' | 'icons'>('photos');
-  const [assetQuery, setAssetQuery] = useState('');
-  const [searchingAssets, setSearchingAssets] = useState(false);
-  const [photoResults, setPhotoResults] = useState<PublicAssetItem[]>([]);
-  const [iconResults, setIconResults] = useState<IconSearchItem[]>([]);
-  const [searchNote, setSearchNote] = useState<string | null>(null);
 
-  const handleApplyModifier = (mod: StyleModifier) => {
-    const trimmed = prompt.trim();
-    if (!trimmed) {
-      onChangePrompt(mod.snippet);
-      return;
+  // Auto-resize composer textarea cleanly
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+  }, [prompt]);
+
+  // Keep latest message visible
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [messages.length, isGenerating, isResearching, streamedChars, designControls, controlsBusy]);
+
+  const canSend =
+    !isGenerating && !uploadingImage && (prompt.trim().length > 0 || attachedImages.length > 0);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (canSend) onSend();
     }
-    if (trimmed.toLowerCase().includes(mod.label.toLowerCase()) || trimmed.includes(mod.snippet)) {
-      return;
-    }
-    onChangePrompt(`${trimmed}. Style: ${mod.snippet}`);
   };
 
-  const handleAssetSearch = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const q = assetQuery.trim() || prompt.trim() || 'editorial architecture';
-    setSearchingAssets(true);
-    setSearchNote(null);
-    try {
-      if (searchMode === 'photos') {
-        const { items, toolsUsed } = await searchPublicVisualAssets(q);
-        setPhotoResults(items);
-        setSearchNote(
-          items.length > 0
-            ? `${items.length} photos via ${toolsUsed.join(', ')}`
-            : 'No matching photos found.'
-        );
-      } else {
-        const icons = await searchIconifyIcons(q, 24);
-        setIconResults(icons);
-        setSearchNote(
-          icons.length > 0
-            ? `${icons.length} icons via Iconify`
-            : 'No matching icons found.'
-        );
-      }
-    } catch {
-      setSearchNote('Asset search unavailable right now.');
-    } finally {
-      setSearchingAssets(false);
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      onUploadImages(e.dataTransfer.files);
     }
   };
 
   return (
     <aside
-      aria-label="Creative director sidebar"
+      aria-label="Creative director chat"
       className="w-full h-full bg-[var(--surface)] flex flex-col shrink-0 overflow-hidden"
     >
-      {/* Sidebar Header */}
-      <div className="px-4 py-2.5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
+      {/* Sidebar Header: Creative director + New / Iterate */}
+      <div className="px-3.5 py-2.5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
         <span className="font-studio-heading text-xs font-bold tracking-tight text-[var(--ink)]">
           Creative director
         </span>
         <div className="flex items-center gap-1">
-          <div className="inline-flex border border-[var(--line)] bg-[var(--wall)]">
+          <div className="inline-flex border border-[var(--line)] bg-[var(--wall)] rounded-lg overflow-hidden p-0.5">
             <button
               type="button"
               onClick={() => onChangeMode('generate')}
-              className={`px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
+              title="Compose a fresh original layout from scratch with ArtDirectorSkill"
+              aria-pressed={mode === 'generate'}
+              className={`px-2 py-0.5 text-[11px] font-medium rounded-md cursor-pointer transition-colors whitespace-nowrap ${
                 mode === 'generate'
                   ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              New
+              New design
             </button>
             <button
               type="button"
               onClick={() => onChangeMode('refine')}
-              className={`px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
+              title="Modify only changed blocks on the current canvas using mergeStatements"
+              aria-pressed={mode === 'refine'}
+              className={`px-2 py-0.5 text-[11px] font-medium rounded-md cursor-pointer transition-colors whitespace-nowrap ${
                 mode === 'refine'
                   ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              Iterate
+              Edit current
             </button>
           </div>
           {onCloseMobile ? (
@@ -251,564 +182,368 @@ export const DirectorSidebar: React.FC<DirectorSidebarProps> = ({
         </div>
       </div>
 
-      {/* Scrollable Director Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col divide-y divide-[var(--line)]">
-        {/* Prompt Composer */}
-        <form onSubmit={onGenerate} className="p-4 space-y-3">
-          <div>
-            <label
-              htmlFor="studio-prompt-input"
-              className="text-xs font-semibold text-[var(--ink)] block mb-1.5"
-            >
-              {mode === 'refine' ? 'Iteration instruction' : 'Art direction prompt'}
-            </label>
-            <textarea
-              id="studio-prompt-input"
-              rows={3}
-              value={prompt}
-              onChange={(e) => onChangePrompt(e.target.value)}
-              placeholder={
-                mode === 'refine'
-                  ? 'e.g. Switch to crimson-noir duotone and emphasize the headline...'
-                  : 'Describe a poster, thumbnail, banner, or brand sheet...'
-              }
-              className="w-full px-3 py-2 text-xs leading-relaxed bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none resize-y"
-            />
+      {/* Chat Messages Area */}
+      <div
+        ref={scrollRef}
+        className="flex-1 min-h-0 overflow-y-auto px-3.5 py-4 flex flex-col gap-3"
+      >
+        {messages.length === 0 && !isGenerating ? (
+          <div className="my-auto flex flex-col items-center text-center px-4 py-8 gap-2.5">
+            <div className="w-12 h-12 rounded-full border border-[var(--line)] bg-[var(--wall)] flex items-center justify-center p-1.5">
+              <img
+                src="/favicon.svg"
+                alt="Egaku"
+                className="w-full h-full object-contain select-none"
+              />
+            </div>
+            <p className="text-xs font-semibold text-[var(--ink)]">
+              {mode === 'refine' ? 'What should we refine?' : 'What should we design?'}
+            </p>
+            <p className="text-[11px] text-[var(--muted)] leading-relaxed max-w-[220px]">
+              Describe your poster, thumbnail, or brand sheet, or attach a reference image below.
+            </p>
           </div>
+        ) : (
+          messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`flex flex-col gap-1 ${
+                msg.role === 'user' ? 'items-end' : 'items-start'
+              }`}
+            >
+              {msg.role === 'user' ? (
+                <div className="max-w-[90%] rounded-xl rounded-br-sm border border-[var(--line)] bg-[var(--wall)] px-3 py-2 space-y-2">
+                  {msg.mode ? (
+                    <div className="text-[10px] font-medium text-[var(--muted)]">
+                      {msg.mode === 'refine' ? 'Edit current' : 'New design'}
+                    </div>
+                  ) : null}
+                  {msg.images && msg.images.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {msg.images.map((img) => (
+                        <div
+                          key={img.id}
+                          className="group relative w-16 h-16 rounded-lg overflow-hidden border border-[var(--line)] bg-[var(--surface)]"
+                        >
+                          <img
+                            src={img.previewUrl}
+                            alt={img.name}
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => onUseImageOnCanvas(img)}
+                            title={`Place ${img.name} on canvas`}
+                            className="absolute inset-x-0 bottom-0 bg-[var(--ink)]/80 text-[var(--surface)] text-[9px] font-medium py-0.5 flex items-center justify-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            <Plus className="w-2.5 h-2.5" />
+                            Use
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {msg.text ? (
+                    <p className="text-xs leading-relaxed text-[var(--ink)] whitespace-pre-wrap break-words">
+                      {msg.text}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <div
+                  className={`max-w-[94%] rounded-xl rounded-bl-sm border px-3 py-2 text-xs leading-relaxed break-words space-y-2 ${
+                    msg.tone === 'error'
+                      ? 'border-[var(--danger)]/35 bg-[var(--danger-bg)] text-[var(--danger-ink)]'
+                      : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]'
+                  }`}
+                >
+                  <div>{msg.text}</div>
+                  {msg.planLines && msg.planLines.length > 0 ? (
+                    <div className="pt-1 border-t border-[var(--line)]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedPlanIds((prev) => ({
+                            ...prev,
+                            [msg.id]: !prev[msg.id],
+                          }))
+                        }
+                        aria-expanded={Boolean(expandedPlanIds[msg.id])}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+                      >
+                        {expandedPlanIds[msg.id] ? (
+                          <ChevronDown className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-3 h-3 shrink-0" />
+                        )}
+                        <span>Art direction plan</span>
+                      </button>
+                      {expandedPlanIds[msg.id] ? (
+                        <ul className="mt-1.5 space-y-1 text-[11px] text-[var(--muted)] leading-snug bg-[var(--wall)] border border-[var(--line)] rounded-md p-2">
+                          {msg.planLines.map((line, i) => (
+                            <li key={`${msg.id}-plan-${i}`} className="break-words">
+                              {line}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          ))
+        )}
 
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <label
-                htmlFor="studio-brand-url"
-                className="text-xs font-semibold text-[var(--ink)]"
-              >
-                Brand / reference URL
-              </label>
-              <span className="text-[11px] text-[var(--muted)]">
-                {monidEnabled ? 'Monid ready' : 'Optional'}
+        {/* Live Generation / Research Status Bubble */}
+        {isGenerating ? (
+          <div className="flex items-start">
+            <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-sm border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--muted)] tabular-nums">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)] shrink-0" />
+              <span>
+                {isResearching
+                  ? 'Gathering references…'
+                  : streamedChars > 0
+                  ? `Generating… (${streamedChars} chars)`
+                  : 'Thinking…'}
               </span>
             </div>
-            <input
-              id="studio-brand-url"
-              type="url"
-              value={brandUrl}
-              onChange={(e) => onChangeBrandUrl(e.target.value)}
-              placeholder="https://example.com"
-              className="w-full px-3 py-1.5 text-xs bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none"
-            />
           </div>
+        ) : null}
 
-          {/* Quick style modifiers */}
-          <div>
-            <div className="text-[11px] font-semibold text-[var(--muted)] mb-1.5">
-              Quick style modifiers
+        {/* Post-generation OpenUI Controls (when returned by model) */}
+        {controlsBusy ? (
+          <div
+            data-testid="design-controls-loading"
+            className="flex items-center gap-1.5 text-[11px] text-[var(--muted)] px-1"
+          >
+            <Loader2 className="w-3 h-3 animate-spin" />
+            <span>Preparing editable controls…</span>
+          </div>
+        ) : null}
+
+        {designControls ? (
+          <div
+            data-testid="design-controls-panel"
+            className="rounded-xl border border-[var(--line)] bg-[var(--wall)] p-2.5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[var(--ink)]">
+                Quick tweaks
+              </span>
+              <span className="text-[10px] text-[var(--muted)]">tap to apply</span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_STYLE_MODIFIERS.map((mod) => {
-                const isSelected = prompt.includes(mod.snippet);
-                return (
+            <div>
+              <div className="text-[10px] font-medium text-[var(--muted)] mb-1">
+                Headlines
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {designControls.headlines.map((headline, idx) => (
                   <button
-                    key={mod.id}
+                    key={`${headline}-${idx}`}
                     type="button"
-                    onClick={() => handleApplyModifier(mod)}
-                    className={`px-2 py-1 text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                      isSelected
-                        ? 'bg-[var(--accent)]/12 text-[var(--ink)] border-[var(--accent)]'
-                        : 'bg-[var(--wall)] text-[var(--ink)]/80 border-[var(--line)] hover:border-[var(--ink)] hover:text-[var(--ink)]'
+                    data-testid={`control-headline-${idx}`}
+                    onClick={() => {
+                      setSelectedHeadline(headline);
+                      onApplyHeadline(headline);
+                    }}
+                    className={`px-2 py-1 text-[11px] font-medium border rounded-md cursor-pointer text-left transition-colors ${
+                      selectedHeadline === headline
+                        ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
+                        : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--ink)]'
                     }`}
                   >
-                    {mod.label}
+                    {headline}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-medium text-[var(--muted)] mb-1">
+                Palettes
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {designControls.palettes.map((palette, idx) => (
+                  <button
+                    key={`${palette.raw}-${idx}`}
+                    type="button"
+                    data-testid={`control-palette-${idx}`}
+                    title={`${palette.bg} / ${palette.ink} / ${palette.accent}`}
+                    aria-label={`Apply palette ${palette.bg}, ${palette.ink}, ${palette.accent}`}
+                    onClick={() => {
+                      setSelectedPalette(palette.raw);
+                      onApplyPalette(palette);
+                    }}
+                    className={`inline-flex items-center gap-1 p-1 border rounded-md cursor-pointer transition-colors ${
+                      selectedPalette === palette.raw
+                        ? 'border-[var(--ink)] ring-1 ring-[var(--ink)]'
+                        : 'border-[var(--line)] hover:border-[var(--ink)]'
+                    }`}
+                  >
+                    <span
+                      className="w-4 h-4 inline-block rounded-sm border border-black/10"
+                      style={{ backgroundColor: palette.bg }}
+                    />
+                    <span
+                      className="w-4 h-4 inline-block rounded-sm border border-black/10 -ml-2"
+                      style={{ backgroundColor: palette.accent }}
+                    />
+                    <span className="text-[9px] text-[var(--muted)]">
+                      {palette.bg}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-medium text-[var(--muted)] mb-1">
+                Layouts
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {designControls.layouts.map((layout, idx) => (
+                  <button
+                    key={`${layout.raw}-${idx}`}
+                    type="button"
+                    data-testid={`control-layout-${idx}`}
+                    onClick={() => {
+                      setSelectedLayout(layout.raw);
+                      onApplyLayout(layout);
+                    }}
+                    className={`px-2 py-1 text-[11px] font-medium border rounded-md cursor-pointer transition-colors ${
+                      selectedLayout === layout.raw
+                        ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
+                        : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--ink)]'
+                    }`}
+                  >
+                    {layout.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
+        ) : null}
+      </div>
 
-          {/* Generative Controls returned by the model after streaming */}
-          {controlsBusy ? (
-            <div
-              data-testid="design-controls-loading"
-              className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]"
-            >
-              <Loader2 className="w-3 h-3 animate-spin" />
-              <span>Generating OpenUI design controls…</span>
-            </div>
-          ) : null}
-          {designControls ? (
-            <div
-              data-testid="design-controls-panel"
-              className="border border-[var(--line)] bg-[var(--wall)] p-2.5 space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-[var(--ink)]">
-                  OpenUI controls
-                </span>
-                <span className="text-[10px] text-[var(--muted)]">tap to edit code</span>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-[var(--muted)] mb-1">
-                  Headlines
+      {/* Pinned Bottom Chat Composer */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSend) onSend(e);
+        }}
+        className="p-3 border-t border-[var(--line)] bg-[var(--surface)] shrink-0"
+      >
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingFile(true);
+          }}
+          onDragLeave={() => setIsDraggingFile(false)}
+          onDrop={handleDrop}
+          className={`rounded-xl border transition-colors bg-[var(--wall)] flex flex-col ${
+            isDraggingFile
+              ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/40'
+              : 'border-[var(--line)] focus-within:border-[var(--accent)]'
+          }`}
+        >
+          {/* Attached Image Preview Chips */}
+          {attachedImages.length > 0 || uploadingImage ? (
+            <div className="px-2.5 pt-2.5 flex flex-wrap items-center gap-2">
+              {attachedImages.map((img) => (
+                <div
+                  key={img.id}
+                  className="group relative w-12 h-12 rounded-lg overflow-hidden border border-[var(--line)] bg-[var(--surface)] shrink-0"
+                  title={img.name}
+                >
+                  <img
+                    src={img.previewUrl}
+                    alt={img.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onRemoveAttachedImage(img.id)}
+                    aria-label={`Remove ${img.name}`}
+                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[var(--ink)]/85 text-[var(--surface)] flex items-center justify-center cursor-pointer hover:bg-[var(--ink)]"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {designControls.headlines.map((headline, idx) => (
-                    <button
-                      key={`${headline}-${idx}`}
-                      type="button"
-                      data-testid={`control-headline-${idx}`}
-                      onClick={() => {
-                        setSelectedHeadline(headline);
-                        onApplyHeadline(headline);
-                      }}
-                      className={`px-2 py-1 text-[11px] font-medium border cursor-pointer text-left transition-colors ${
-                        selectedHeadline === headline
-                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                          : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--ink)]'
-                      }`}
-                    >
-                      {headline}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-[var(--muted)] mb-1">
-                  Palettes
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {designControls.palettes.map((palette, idx) => (
-                    <button
-                      key={`${palette.raw}-${idx}`}
-                      type="button"
-                      data-testid={`control-palette-${idx}`}
-                      title={`${palette.bg} / ${palette.ink} / ${palette.accent}`}
-                      aria-label={`Apply palette ${palette.bg}, ${palette.ink}, ${palette.accent}`}
-                      onClick={() => {
-                        setSelectedPalette(palette.raw);
-                        onApplyPalette(palette);
-                      }}
-                      className={`inline-flex items-center gap-1 p-1 border cursor-pointer transition-colors ${
-                        selectedPalette === palette.raw
-                          ? 'border-[var(--ink)] ring-1 ring-[var(--ink)]'
-                          : 'border-[var(--line)] hover:border-[var(--ink)]'
-                      }`}
-                    >
-                      <span
-                        className="w-4 h-4 inline-block border border-black/10"
-                        style={{ backgroundColor: palette.bg }}
-                      />
-                      <span
-                        className="w-4 h-4 inline-block border border-black/10 -ml-2"
-                        style={{ backgroundColor: palette.accent }}
-                      />
-                      <span className="text-[9px] text-[var(--muted)]">
-                        {palette.bg}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-[var(--muted)] mb-1">
-                  Layout variants
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {designControls.layouts.map((layout, idx) => (
-                    <button
-                      key={`${layout.raw}-${idx}`}
-                      type="button"
-                      data-testid={`control-layout-${idx}`}
-                      onClick={() => {
-                        setSelectedLayout(layout.raw);
-                        onApplyLayout(layout);
-                      }}
-                      className={`px-2 py-1 text-[11px] font-medium border cursor-pointer transition-colors ${
-                        selectedLayout === layout.raw
-                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                          : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--ink)]'
-                      }`}
-                    >
-                      {layout.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {/* Generate / Iterate + Cancel Stream */}
-          <div className="pt-1 flex items-center gap-2">
-            <button
-              type="submit"
-              disabled={isGenerating}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--ink)] hover:bg-[var(--accent-hover)] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
-            >
-              {isGenerating ? (
-                <>
+              ))}
+              {uploadingImage ? (
+                <div className="w-12 h-12 rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface)] flex items-center justify-center text-[var(--muted)] shrink-0">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span className="tabular-nums">
-                    Streaming ({streamedChars} chars)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Wand2 className="w-3.5 h-3.5" />
-                  <span>{mode === 'refine' ? 'Iterate Design' : 'Generate Design'}</span>
-                </>
-              )}
-            </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <textarea
+            ref={textareaRef}
+            id="studio-prompt-input"
+            rows={2}
+            value={prompt}
+            onChange={(e) => onChangePrompt(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              mode === 'refine'
+                ? 'Describe what to change…'
+                : 'Message creative director…'
+            }
+            className="w-full px-3 pt-2.5 pb-1.5 text-xs leading-relaxed bg-transparent text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none resize-none max-h-[132px]"
+          />
+
+          {/* Composer Bottom Bar: Upload image + Send / Stop */}
+          <div className="px-2 pb-2 pt-1 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    onUploadImages(e.target.files);
+                  }
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                disabled={uploadingImage}
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Upload image"
+                title="Upload image"
+                data-testid="chat-upload-image-button"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] border border-transparent hover:border-[var(--line)] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <ImagePlus className="w-4 h-4" />
+              </button>
+            </div>
 
             {isGenerating ? (
               <button
                 type="button"
                 onClick={onCancelStream}
-                aria-label="Cancel Stream"
-                className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold bg-[var(--danger)] text-[var(--surface)] border border-[var(--danger)] hover:opacity-90 cursor-pointer whitespace-nowrap"
+                aria-label="Stop generation"
+                className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 cursor-pointer shrink-0 transition-opacity"
               >
                 <Square className="w-3 h-3 fill-current" />
-                <span>Cancel</span>
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="submit"
+                disabled={!canSend}
+                aria-label="Send message"
+                data-testid="chat-send-button"
+                className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+              >
+                <ArrowUp className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-        </form>
-
-        {/* Monid & Asset Drawer */}
-        <div className="flex-1 flex flex-col min-h-[260px]">
-          <div className="px-4 pt-2 border-b border-[var(--line)] flex items-center justify-between gap-2 bg-[var(--wall)]">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setDrawerTab('trace')}
-                className={`pb-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-                  drawerTab === 'trace'
-                    ? 'border-[var(--ink)] text-[var(--ink)]'
-                    : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                Monid trace
-              </button>
-              <button
-                type="button"
-                onClick={() => setDrawerTab('search')}
-                className={`pb-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-                  drawerTab === 'search'
-                    ? 'border-[var(--ink)] text-[var(--ink)]'
-                    : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                Asset search
-              </button>
-            </div>
-
-            {drawerTab === 'trace' ? (
-              <button
-                type="button"
-                onClick={onRunResearch}
-                disabled={isResearching}
-                className="mb-1.5 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--ink)] cursor-pointer disabled:opacity-50 whitespace-nowrap"
-              >
-                {isResearching ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Compass className="w-3 h-3" />
-                )}
-                <span>Research</span>
-              </button>
-            ) : null}
-          </div>
-
-          {drawerTab === 'trace' ? (
-            <div className="p-4 space-y-3 flex-1 overflow-y-auto">
-              {!researchBundle ? (
-                <div className="text-xs text-[var(--muted)] leading-relaxed border border-dashed border-[var(--line)] p-3 bg-[var(--wall)]">
-                  Run <span className="font-semibold text-[var(--ink)]">research</span> or enter a brand
-                  URL to inspect live Monid brand extraction and visual references.
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)] tabular-nums">
-                    <span className="font-semibold text-[var(--ink)]">
-                      {researchBundle.source === 'monid' ? 'Monid trace' : 'Public fallback'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{researchBundle.toolsUsed.join(', ') || 'none'}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{researchBundle.durationMs} ms</span>
-                    {typeof researchBundle.totalSpendUsd === 'number' ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          ${researchBundle.totalSpendUsd.toFixed(2)} / $
-                          {(researchBundle.spendCapUsd ?? 0).toFixed(2)} cap
-                        </span>
-                      </>
-                    ) : null}
-                  </div>
-
-                  {researchBundle.statusNote ? (
-                    <p className="text-[11px] text-[var(--muted)]">{researchBundle.statusNote}</p>
-                  ) : null}
-
-                  {researchBundle.trace && researchBundle.trace.length > 0 ? (
-                    <div
-                      data-testid="monid-trace-steps"
-                      className="border border-[var(--line)] divide-y divide-[var(--line)] bg-[var(--surface)]"
-                    >
-                      {researchBundle.trace.map((step) => (
-                        <div key={step.id} className="p-2 space-y-0.5">
-                          <div className="flex items-center justify-between gap-2 text-[10px] tabular-nums">
-                            <span className="tracking-wide font-semibold text-[var(--ink)]">
-                              {step.phase}
-                              {step.status !== 'ok' ? ` · ${step.status}` : ''}
-                            </span>
-                            <span className="flex items-center gap-1.5 text-[var(--muted)] shrink-0">
-                              <span>
-                                {step.priceUsd > 0
-                                  ? `$${step.priceUsd.toFixed(2)}${step.priceEstimated ? ' est.' : ''}`
-                                  : '$0.00'}
-                              </span>
-                              <span>·</span>
-                              <span>{step.durationMs} ms</span>
-                            </span>
-                          </div>
-                          <div
-                            className="text-[10px] text-[var(--muted)] truncate"
-                            title={step.tool}
-                          >
-                            {step.tool}
-                          </div>
-                          <div
-                            className={`text-[11px] leading-snug ${
-                              step.status === 'error'
-                                ? 'text-[var(--danger-ink)]'
-                                : step.status === 'skipped'
-                                ? 'text-[var(--warning-ink)]'
-                                : 'text-[var(--ink)]'
-                            }`}
-                          >
-                            {step.result}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {researchBundle.brandInfo.name || researchBundle.brandInfo.tagline ? (
-                    <div className="p-2.5 bg-[var(--wall)] border border-[var(--line)] space-y-1">
-                      {researchBundle.brandInfo.name ? (
-                        <div className="text-xs font-semibold text-[var(--ink)]">
-                          {researchBundle.brandInfo.name}
-                        </div>
-                      ) : null}
-                      {researchBundle.brandInfo.tagline ? (
-                        <div className="text-[11px] text-[var(--muted)] leading-snug">
-                          {researchBundle.brandInfo.tagline}
-                        </div>
-                      ) : null}
-                      {researchBundle.paletteHints.length > 0 ? (
-                        <div className="flex items-center gap-1.5 pt-1">
-                          {researchBundle.paletteHints.slice(0, 6).map((hex) => (
-                            <span
-                              key={hex}
-                              title={hex}
-                              className="w-4 h-4 border border-[var(--ink)]/20 inline-block"
-                              style={{ backgroundColor: hex }}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {researchBundle.assets.length > 0 ? (
-                    <div className="grid grid-cols-3 gap-2">
-                      {researchBundle.assets.map((asset) => {
-                        const pinned = pinnedImageUrls.includes(asset.url);
-                        return (
-                          <div
-                            key={asset.id}
-                            className={`relative border overflow-hidden bg-[var(--wall)] ${
-                              pinned ? 'border-[var(--ink)] ring-1 ring-[var(--ink)]' : 'border-[var(--line)]'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => onTogglePinImage(asset.url)}
-                              aria-pressed={pinned}
-                              aria-label={
-                                pinned
-                                  ? `Unpin reference: ${asset.title}`
-                                  : `Pin reference: ${asset.title}`
-                              }
-                              className="w-full aspect-4/3 block cursor-pointer"
-                            >
-                              <img
-                                src={asset.thumbnailUrl}
-                                alt={asset.title}
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover"
-                              />
-                            </button>
-                            <div className="p-1 flex items-center justify-between gap-1 bg-[var(--surface)] border-t border-[var(--line)]">
-                              <button
-                                type="button"
-                                onClick={() => onInjectAsset(asset.url, 'photo', asset.title)}
-                                className="text-[10px] font-semibold text-[var(--ink)] hover:text-[var(--accent)] cursor-pointer truncate"
-                              >
-                                + Use
-                              </button>
-                              {pinned ? (
-                                <Check className="w-3 h-3 text-[var(--ink)] shrink-0" />
-                              ) : null}
-                            </div>
-                            {asset.sourceUrl ? (
-                              <a
-                                href={asset.sourceUrl}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                title={`Credit: ${asset.attribution ?? asset.source} — ${asset.sourceUrl}`}
-                                className="block px-1 pb-1 text-[9px] text-[var(--muted)] hover:text-[var(--ink)] truncate bg-[var(--surface)]"
-                              >
-                                {asset.attribution ?? asset.source} <ExternalLink className="w-2.5 h-2.5 inline" />
-                              </a>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="p-4 space-y-3 flex-1 overflow-y-auto">
-              <form onSubmit={handleAssetSearch} className="space-y-2">
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setSearchMode('photos')}
-                    className={`flex-1 py-1 text-[11px] font-medium border cursor-pointer ${
-                      searchMode === 'photos'
-                        ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                        : 'bg-[var(--wall)] text-[var(--muted)] border-[var(--line)]'
-                    }`}
-                  >
-                    Photos
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSearchMode('icons')}
-                    className={`flex-1 py-1 text-[11px] font-medium border cursor-pointer ${
-                      searchMode === 'icons'
-                        ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--ink)]'
-                        : 'bg-[var(--wall)] text-[var(--muted)] border-[var(--line)]'
-                    }`}
-                  >
-                    Icons (Iconify)
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="search"
-                    aria-label="Search public assets"
-                    value={assetQuery}
-                    onChange={(e) => setAssetQuery(e.target.value)}
-                    placeholder={
-                      searchMode === 'photos'
-                        ? 'Search Wallhaven / Unsplash / Openverse / Wikimedia...'
-                        : 'Search Iconify glyphs...'
-                    }
-                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-[var(--wall)] border border-[var(--line)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={searchingAssets}
-                    aria-label="Run asset search"
-                    className="px-2.5 py-1.5 text-xs font-medium bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--ink)] hover:bg-[var(--accent-hover)] cursor-pointer disabled:opacity-50"
-                  >
-                    {searchingAssets ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Search className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-              </form>
-
-              {searchNote ? (
-                <div className="text-[11px] text-[var(--muted)]">{searchNote}</div>
-              ) : null}
-
-              {searchMode === 'photos' ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {photoResults.map((item) => (
-                    <div
-                      key={item.id}
-                      className="group border border-[var(--line)] hover:border-[var(--ink)] bg-[var(--surface)] overflow-hidden"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onInjectAsset(item.url, 'photo', item.title)}
-                        title={`Insert & copy: ${item.title}`}
-                        className="block w-full text-left cursor-pointer"
-                      >
-                        <div className="aspect-4/3 bg-[var(--wall)] overflow-hidden relative">
-                          <img
-                            src={item.thumbnailUrl}
-                            alt={item.title}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                          <span className="absolute bottom-1 right-1 bg-[var(--ink)]/85 text-[var(--surface)] px-1.5 py-0.5 text-[10px] opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-0.5">
-                            <Plus className="w-2.5 h-2.5" />
-                            Use
-                          </span>
-                        </div>
-                        <div className="px-1.5 py-1 text-[10px] text-[var(--muted)] truncate">
-                          {item.title}
-                        </div>
-                      </button>
-                      {item.sourceUrl ? (
-                        <a
-                          href={item.sourceUrl}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          title={`Credit: ${item.attribution ?? item.source} — ${item.sourceUrl}`}
-                          className="flex items-center gap-1 px-1.5 pb-1 text-[9px] text-[var(--muted)] hover:text-[var(--ink)] truncate"
-                        >
-                          <span className="truncate">{item.attribution ?? item.source}</span>
-                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                        </a>
-                      ) : (
-                        <div className="px-1.5 pb-1 text-[9px] text-[var(--muted)] truncate">
-                          {item.source}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-4 gap-1.5">
-                  {iconResults.map((ico) => (
-                    <button
-                      key={ico.id}
-                      type="button"
-                      onClick={() => onInjectAsset(ico.id, 'icon', ico.id)}
-                      title={`Insert & copy ${ico.id}`}
-                      className="p-2 border border-[var(--line)] hover:border-[var(--ink)] bg-[var(--surface)] flex flex-col items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Icon icon={ico.id} className="w-5 h-5 text-[var(--ink)]" />
-                      <span className="text-[9px] text-[var(--muted)] truncate w-full text-center">
-                        {ico.name}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
-      </div>
+      </form>
     </aside>
   );
 };

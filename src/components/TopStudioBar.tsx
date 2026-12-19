@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   ChevronDown,
   Download,
   FileCode2,
   FolderOpen,
   Grid,
+  Hand,
   KeyRound,
   LayoutGrid,
   Minus,
+  MousePointer2,
   PanelLeft,
   PanelRight,
   Plus,
@@ -53,6 +56,8 @@ export interface TopStudioBarProps {
   onZoom100: () => void;
   showSafeGuides: boolean;
   onToggleSafeGuides: () => void;
+  canvasTool: 'select' | 'pan';
+  onChangeCanvasTool: (tool: 'select' | 'pan') => void;
   onOpenPresets: () => void;
   onOpenMyDesigns: () => void;
   monidActive: boolean;
@@ -79,6 +84,8 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
   onZoom100,
   showSafeGuides,
   onToggleSafeGuides,
+  canvasTool,
+  onChangeCanvasTool,
   onOpenPresets,
   onOpenMyDesigns,
   monidActive,
@@ -151,34 +158,40 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
 
   return (
     <header className="relative z-40 h-14 px-2 sm:px-3 bg-[var(--surface)] border-b border-[var(--line)] flex items-center justify-between gap-1 sm:gap-2 shrink-0 select-none">
-      {/* Left: panel toggles, brand, labelled format picker */}
-      <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1 xl:flex-initial">
+      {/* Left: back icon, mascot logo, sidebar toggle, format picker */}
+      <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 xl:flex-initial">
         <button
           type="button"
-          onClick={onToggleLeft}
-          aria-label={leftOpen ? 'Collapse left panel' : 'Expand left panel'}
-          aria-pressed={leftOpen}
-          className="hidden md:inline-flex p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--wall)] transition-colors cursor-pointer shrink-0"
+          onClick={onBrandClick}
+          title="Back to home"
+          aria-label="Back to egaku home"
+          className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--wall)] transition-colors cursor-pointer shrink-0"
         >
-          <PanelLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" />
         </button>
 
         <button
           type="button"
           onClick={onBrandClick}
           title="egaku studio"
-          aria-label="Back to egaku home"
-          className="inline-flex items-center text-[var(--ink)] whitespace-nowrap shrink-0 px-1 py-1.5 cursor-pointer hover:opacity-80"
+          aria-label="egaku home"
+          className="inline-flex items-center justify-center text-[var(--ink)] whitespace-nowrap shrink-0 p-1 rounded-lg cursor-pointer hover:opacity-80"
         >
-          <EgakuLogo
-            size={22}
-            variant={1}
-            className="[&>span]:hidden sm:[&>span]:inline"
-            wordmarkClassName="font-semibold text-[18px] leading-none"
-          />
+          <EgakuLogo size={28} variant={1} showWordmark={false} />
         </button>
 
-        <div className="flex items-center gap-1.5 pl-1 sm:pl-2 border-l border-[var(--line)] min-w-0">
+        <button
+          type="button"
+          onClick={onToggleLeft}
+          aria-label={leftOpen ? 'Collapse left panel' : 'Expand left panel'}
+          aria-pressed={leftOpen}
+          title={leftOpen ? 'Hide sidebar' : 'Show sidebar'}
+          className="hidden md:inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--wall)] transition-colors cursor-pointer shrink-0"
+        >
+          <PanelLeft className="w-4 h-4" />
+        </button>
+
+        <div className="flex items-center gap-1.5 pl-1.5 sm:pl-2 ml-0.5 border-l border-[var(--line)] min-w-0">
           <label
             htmlFor="studio-format-select"
             className="text-xs font-medium text-[var(--muted)] whitespace-nowrap"
@@ -251,19 +264,56 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           </button>
         </div>
 
+        <div
+          role="group"
+          aria-label="Canvas interaction tool"
+          className="inline-flex items-center border border-[var(--line)] bg-[var(--wall)] rounded-lg overflow-hidden p-0.5 gap-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => onChangeCanvasTool('select')}
+            aria-pressed={canvasTool === 'select'}
+            aria-label="Select tool (V)"
+            title="Select & edit elements (V)"
+            data-testid="desktop-tool-select"
+            className={`inline-flex items-center justify-center w-7 h-7 rounded-md transition-colors cursor-pointer ${
+              canvasTool === 'select'
+                ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)]'
+            }`}
+          >
+            <MousePointer2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeCanvasTool('pan')}
+            aria-pressed={canvasTool === 'pan'}
+            aria-label="Hand pan tool (H)"
+            title="Pan canvas (H)"
+            data-testid="desktop-tool-pan"
+            className={`inline-flex items-center justify-center w-7 h-7 rounded-md transition-colors cursor-pointer ${
+              canvasTool === 'pan'
+                ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)]'
+            }`}
+          >
+            <Hand className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
         <button
           type="button"
           onClick={onToggleSafeGuides}
           aria-pressed={showSafeGuides}
+          aria-label="Toggle guides"
           title="Toggle guides and bleed"
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-colors shrink-0 cursor-pointer ${
             showSafeGuides
-              ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]'
+              ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40'
               : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:border-[var(--muted)] hover:text-[var(--ink)]'
           }`}
         >
           <Grid className="w-3.5 h-3.5" />
-          <span>Guides</span>
         </button>
       </div>
 
