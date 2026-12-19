@@ -222,10 +222,61 @@ export function applyHeadlineChoice(program: string, headline: string): string {
   return updateNodePropInProgram(program, targetId, 'text', headline);
 }
 
+function normalizeHex6(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toUpperCase();
+  if (/^#[0-9A-F]{6}$/.test(trimmed)) return trimmed;
+  if (/^#[0-9A-F]{3}$/.test(trimmed)) {
+    return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`;
+  }
+  return null;
+}
+
+function isDarkHex(hex6: string): boolean {
+  const r = parseInt(hex6.slice(1, 3), 16);
+  const g = parseInt(hex6.slice(3, 5), 16);
+  const b = parseInt(hex6.slice(5, 7), 16);
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luma < 128;
+}
+
 export function applyPaletteChoice(program: string, palette: PaletteOption): string {
   const parsed = parseEgakuProgram(program);
   if (!parsed.root || parsed.root.typeName !== 'Canvas') return program;
-  return updateNodePropsInProgram(program, 'root', {
+
+  const oldBg = normalizeHex6(parsed.root.props?.bg);
+  const oldInk = normalizeHex6(parsed.root.props?.ink);
+  const oldAccent = normalizeHex6(parsed.root.props?.accent);
+  const newBg = normalizeHex6(palette.bg) ?? palette.bg.toUpperCase();
+  const newInk = normalizeHex6(palette.ink) ?? palette.ink.toUpperCase();
+  const newAccent = normalizeHex6(palette.accent) ?? palette.accent.toUpperCase();
+
+  // Build collision-free remap table (old 6-digit hex -> new 6-digit hex).
+  // Matches quoted hex colors including optional 2-digit alpha suffixes (e.g. "#11111133").
+  const colorMap = new Map<string, string>();
+  if (oldBg && oldBg !== newBg) colorMap.set(oldBg, newBg);
+  if (oldInk && oldInk !== newInk) colorMap.set(oldInk, newInk);
+  if (oldAccent && oldAccent !== newAccent) colorMap.set(oldAccent, newAccent);
+
+  let next = program;
+  if (colorMap.size > 0) {
+    next = next.replace(/"(#[0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?"/g, (match, hex: string, alpha?: string) => {
+      const target = colorMap.get(hex.toUpperCase());
+      if (!target) return match;
+      return `"${target}${alpha ? alpha.toUpperCase() : ''}"`;
+    });
+  }
+
+  // Safety guard: if switching to a dark background and hardcoded black/charcoal ink escaped mapping,
+  // flip near-black ink literals only when they match the old ink family brightness.
+  if (oldBg && !isDarkHex(oldBg) && isDarkHex(newBg) && !isDarkHex(newInk)) {
+    next = next.replace(/"(#(?:000000|0A0A0A|0B0B0B|111111|121212|14110F|181818))([0-9A-Fa-f]{2})?"/gi, (match, _hex, alpha?: string) => {
+      if (match.toUpperCase().startsWith(`"${newBg}`)) return match;
+      return `"${newInk}${alpha ? alpha.toUpperCase() : ''}"`;
+    });
+  }
+
+  return updateNodePropsInProgram(next, 'root', {
     bg: palette.bg,
     ink: palette.ink,
     accent: palette.accent,

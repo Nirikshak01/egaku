@@ -17,6 +17,11 @@ import {
   type ProviderId,
 } from './byok';
 import type { MonidResearchBundle } from './monid';
+import {
+  buildArtDirectorSkillPrompt,
+  selectBlueprintForPrompt,
+  type StructuralBlueprint,
+} from './artDirectorSkill';
 
 export interface GenerationRecipe {
   id: string;
@@ -102,11 +107,31 @@ export interface GenerateDesignRequest {
   mode: 'generate' | 'refine';
   research?: MonidResearchBundle | null;
   pinnedImageUrls?: string[];
+  /** Explicit user-uploaded local asset refs (`asset:<id>`) that must take priority. */
+  uploadedAssetRefs?: string[];
   providerId: ProviderId;
   providerConfig: ProviderConfig;
   signal?: AbortSignal;
   recipe?: GenerationRecipe;
   onUpdate: (program: string, parseResult: ParseResult) => void;
+}
+
+/** Extracts `// PLAN: ...` lines emitted by ArtDirectorSkill before the OpenUI Lang program. */
+export function extractPlanLines(raw: string): string[] {
+  const lines = raw.replace(/\r\n/g, '\n').split('\n');
+  const plans: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith('```')) continue;
+    const match = trimmed.match(/^(?:\/\/|#)\s*PLAN:\s*(.+)$/i);
+    if (match) {
+      plans.push(match[1].trim());
+    } else if (/^root\s*=/i.test(trimmed)) {
+      break;
+    }
+  }
+  return plans;
 }
 
 export function stripOpenUIFences(raw: string): string {
@@ -125,51 +150,94 @@ export function stripOpenUIFences(raw: string): string {
   } else if (cleaned.endsWith('```')) {
     cleaned = cleaned.slice(0, -3);
   }
-  return cleaned.trimStart();
+  // Strip ArtDirectorSkill internal planning comment lines (`// PLAN: ...` or `# PLAN: ...`)
+  const lines = cleaned.split(/\r?\n/);
+  const filtered: string[] = [];
+  for (const line of lines) {
+    if (/^\s*(?:\/\/|#)\s*PLAN\s*:/i.test(line)) continue;
+    filtered.push(line);
+  }
+  return filtered.join('\n').trimStart();
 }
 
 export function buildArtDirectorSystemPrompt(options?: {
   research?: MonidResearchBundle | null;
   pinnedImageUrls?: string[];
+  uploadedAssetRefs?: string[];
   recipe?: GenerationRecipe | null;
+  blueprint?: StructuralBlueprint | null;
+  mode?: 'generate' | 'refine';
+  format?: CanvasFormat | 'auto';
+  prompt?: string;
 }): string {
   const baseSchemaPrompt = egakuLibrary.prompt({
     preamble:
-      'You are Egaku v2, a studio-grade Art Director and Generative Graphic Design Engine outputting pure OpenUI Lang programs.',
+      'You are Egaku v2.7, a studio-grade Art Director and Generative Graphic Design Engine outputting pure OpenUI Lang programs.',
     additionalRules: [
-      'Output ONLY valid OpenUI Lang statements starting with `root = Canvas(...)`. Never output markdown code fences, prose, explanations, or JSON.',
+      'Output valid OpenUI Lang statements starting with `root = Canvas(...)` (in fresh "New design" mode you may emit up to 4 short `// PLAN:` comment lines immediately before `root = Canvas(...)`). Never output markdown code fences, prose explanations, or JSON.',
       'Follow exact positional argument order for every component signature listed above. Use `null` for skipped optional positional arguments.',
-      'Design Craft Rules: Establish sharp typographic hierarchy (pair condensed DisplayType or Syne with Instrument Serif or JetBrains Mono), generous negative space, and a cohesive max 3-color palette (background, ink, 1 intentional accent).',
-      'Use `LayeredStage(backLayer, subjectLayer, frontLayer)` for Text-Behind-Subject magazine posters.',
+      'Design Craft Rules: Establish sharp typographic hierarchy (pair 2–3 contrasting fonts from bebas, playfair, script, unbounded, anton, syne, serif, grotesk, mono, jp), generous negative space, and a cohesive 60/30/10 3-color palette (background, ink, 1 intentional accent).',
+      'Use `LayeredStage(backLayer, subjectLayer, frontLayer)` for Text-Behind-Subject magazine posters and glass-over-aura compositions.',
+      'Use `GlassCard` + `AuraMesh` for frosted glassmorphism and glowing vinyl/music posters.',
+      'Use `SpecTable` for JP magazine infoboxes, vinyl tracklists, streetwear specs, and A24 movie billing credits.',
+      'Use `ArcText` for circular/arched kinetic typography and brand stamps.',
       'Use `SplitPanels(slices, direction, gap, imageUrl, duotone, skew, children)` for sliced editorial/automotive/cinema compositions.',
       'Use `LogoLockup` + `IconMark` + `CropMarks("blueprint", ...)` for brand identity sheets.',
       'PhotoFrame positional arguments are (src, fit, duotone, clipShape, contrast, overlayText, focalX, focalY, zoom, cutout). Only set the final `cutout` to `true` when a transparent cutout asset is explicitly available.',
-      'For `PhotoFrame(src, ...)` and `SplitPanels(..., imageUrl, ...)`: use verified real image URLs provided in the research/asset context when available; otherwise use `query:<concise descriptive keywords>` (for example `query:tokyo street rain neon night`) so the smart asset resolver fetches high-resolution imagery automatically. Never invent fake image URLs.',
+      'For `PhotoFrame(src, ...)` and `SplitPanels(..., imageUrl, ...)`: ALWAYS use user-uploaded `asset:<id>` references first when provided (never replace them with stock photos or `query:...`). Otherwise pick the best-matching verified real image URL from the research/asset list (Wallhaven, Unsplash, Openverse, Wikimedia, or Monid), or use `query:<concise descriptive keywords>` so the smart asset resolver fetches high-resolution imagery automatically. Never invent fake image URLs.',
+      'When refining an existing program, preserve any existing `asset:<id>` image references unless the user explicitly asks to replace or remove them.',
       'Keep every text block compact enough to avoid clipping, overflowing the artboard, or colliding with overlapping text blocks. Prefer fewer, bolder elements over cramped layouts.',
     ],
   });
 
   const sections: string[] = [baseSchemaPrompt];
 
-  const recipe = options?.recipe;
-  if (recipe) {
+  const isRefine = options?.mode === 'refine';
+  if (!isRefine) {
+    // Anti-template-cloning rule: in fresh "New design" mode, NEVER inject full preset code.
+    const blueprint =
+      options?.blueprint ??
+      selectBlueprintForPrompt(options?.prompt ?? options?.recipe?.title ?? '', options?.format);
+    sections.push(buildArtDirectorSkillPrompt(blueprint, options?.format));
+  } else if (options?.recipe) {
     sections.push(
       [
         '',
         '',
-        `### STYLE RECIPE REFERENCE: ${recipe.title} (${recipe.id})`,
-        `Recipe category: ${recipe.category}. ${recipe.description}`,
-        'Follow this hand-tuned layout grammar, component combinations, hierarchy, and spacing rhythm as a starting point, then adapt content to the user request. Do not copy the literal text.',
-        recipe.program,
+        `### ACTIVE STYLE CONTEXT: ${options.recipe.title} (${options.recipe.id})`,
+        `Category: ${options.recipe.category}. Keep cohesion with the current design unless the user requests a drastic layout shift.`,
       ].join('\n')
     );
   }
 
-  const pinned = options?.pinnedImageUrls ?? [];
+  const rawPinned = options?.pinnedImageUrls ?? [];
+  const uploadedRefs = Array.from(
+    new Set([
+      ...(options?.uploadedAssetRefs ?? []),
+      ...rawPinned.filter((u) => u.startsWith('asset:')),
+    ])
+  );
+  const pinnedWebUrls = rawPinned.filter((u) => !u.startsWith('asset:'));
   const research = options?.research;
 
-  if (pinned.length > 0 || (research && (research.imageUrls.length > 0 || research.brandInfo.name || research.paletteHints.length > 0))) {
+  const hasContext =
+    uploadedRefs.length > 0 ||
+    pinnedWebUrls.length > 0 ||
+    (research &&
+      (research.imageUrls.length > 0 ||
+        research.brandInfo.name ||
+        research.paletteHints.length > 0));
+
+  if (hasContext) {
     const contextLines: string[] = ['\n\n### RESEARCH & ASSET CONTEXT'];
+    if (uploadedRefs.length > 0) {
+      contextLines.push(
+        'USER-UPLOADED IMAGES (HIGHEST PRIORITY — use these exact `asset:...` strings directly in PhotoFrame or SplitPanels; do NOT replace with stock URLs or `query:...`):'
+      );
+      uploadedRefs.forEach((ref, idx) => {
+        contextLines.push(`  ${idx + 1}. ${ref}`);
+      });
+    }
     if (research?.brandInfo.name) {
       contextLines.push(`Brand: ${research.brandInfo.name}${research.brandInfo.url ? ` (${research.brandInfo.url})` : ''}`);
     }
@@ -182,13 +250,24 @@ export function buildArtDirectorSystemPrompt(options?: {
     if (research?.paletteHints.length) {
       contextLines.push(`Color Palette Hints: ${research.paletteHints.join(', ')}`);
     }
-    const availableImages = Array.from(
-      new Set([...pinned, ...(research?.imageUrls ?? [])])
-    ).slice(0, 6);
-    if (availableImages.length > 0) {
-      contextLines.push('Verified High-Resolution Image URLs (use directly in PhotoFrame or SplitPanels):');
-      availableImages.forEach((url, idx) => {
-        contextLines.push(`  ${idx + 1}. ${url}`);
+    const sourceByUrl = new Map<string, string>();
+    for (const item of research?.assets ?? []) {
+      if (item.url && item.source) sourceByUrl.set(item.url, item.source);
+    }
+    const webImages = Array.from(
+      new Set([...pinnedWebUrls, ...(research?.imageUrls ?? [])])
+    )
+      .filter((u) => !u.startsWith('asset:'))
+      .slice(0, 8);
+    if (webImages.length > 0) {
+      contextLines.push(
+        uploadedRefs.length > 0
+          ? 'Additional Verified Web / Scraped Image URLs (only use for secondary slots if needed):'
+          : 'Verified High-Resolution Scraped / Searched Image URLs (use directly in PhotoFrame or SplitPanels):'
+      );
+      webImages.forEach((url, idx) => {
+        const srcTag = sourceByUrl.get(url);
+        contextLines.push(`  ${idx + 1}. ${srcTag ? `[${srcTag}] ` : ''}${url}`);
       });
     }
     sections.push(contextLines.join('\n'));
@@ -204,6 +283,7 @@ export function buildUserDesignMessage(params: {
   currentProgram?: string;
   recipe?: GenerationRecipe | null;
   refinePatchOnly?: boolean;
+  uploadedAssetRefs?: string[];
 }): string {
   const formatHint =
     params.format && params.format !== 'auto'
@@ -212,6 +292,10 @@ export function buildUserDesignMessage(params: {
   const recipeHint = params.recipe
     ? `Selected style recipe: "${params.recipe.id}" (${params.recipe.title}).`
     : '';
+  const uploadHint =
+    params.uploadedAssetRefs && params.uploadedAssetRefs.length > 0
+      ? `Use these user-uploaded image assets directly as the primary image(s): ${params.uploadedAssetRefs.join(', ')}.`
+      : '';
 
   if (params.mode === 'refine' && params.currentProgram?.trim()) {
     const patchInstructions = params.refinePatchOnly
@@ -227,6 +311,7 @@ export function buildUserDesignMessage(params: {
       'Refine the following existing OpenUI Lang graphic program according to the art-direction instruction.',
       formatHint,
       recipeHint,
+      uploadHint,
       ...patchInstructions.filter(Boolean),
       '',
       'CURRENT PROGRAM:',
@@ -237,10 +322,11 @@ export function buildUserDesignMessage(params: {
   }
 
   return [
-    `Create a complete studio-grade OpenUI Lang graphic design for: ${params.prompt.trim()}`,
+    `Create a completely ORIGINAL studio-grade OpenUI Lang graphic design from a blank slate for: ${params.prompt.trim()}`,
     formatHint,
-    recipeHint,
-    'Start directly with `root = Canvas(...)`. Return only the OpenUI Lang program.',
+    recipeHint ? `Style direction hint (do NOT clone any preset code): ${params.recipe?.category ?? ''} / ${params.recipe?.title ?? ''}` : '',
+    uploadHint,
+    'First output 4 short `// PLAN:` lines (Skeleton, Fonts, Palette, Mix), then immediately start the OpenUI Lang program with `root = Canvas(...)`.',
   ].filter(Boolean).join('\n');
 }
 
@@ -466,11 +552,17 @@ export async function requestProviderCompletion(params: {
 
 export async function streamOpenUILang(
   req: GenerateDesignRequest
-): Promise<{ program: string; parseResult: ParseResult }> {
+): Promise<{ program: string; parseResult: ParseResult; planLines: string[] }> {
+  const blueprint = selectBlueprintForPrompt(req.prompt, req.format);
   const systemPrompt = buildArtDirectorSystemPrompt({
     research: req.research,
     pinnedImageUrls: req.pinnedImageUrls,
+    uploadedAssetRefs: req.uploadedAssetRefs,
     recipe: req.recipe,
+    blueprint,
+    mode: req.mode,
+    format: req.format,
+    prompt: req.prompt,
   });
   const userMessage = buildUserDesignMessage({
     prompt: req.prompt,
@@ -478,6 +570,7 @@ export async function streamOpenUILang(
     mode: req.mode,
     currentProgram: req.currentProgram,
     recipe: req.recipe,
+    uploadedAssetRefs: req.uploadedAssetRefs,
   });
 
   const streamParser = createEgakuStreamingParser();
@@ -510,10 +603,11 @@ export async function streamOpenUILang(
     }
   );
 
+  const planLines = extractPlanLines(rawAccumulated);
   const finalClean = stripOpenUIFences(rawAccumulated).trim();
   const finalResult = streamParser.set(finalClean, true);
   req.onUpdate(finalClean, finalResult);
-  return { program: finalClean, parseResult: finalResult };
+  return { program: finalClean, parseResult: finalResult, planLines };
 }
 
 /**
@@ -526,7 +620,11 @@ export async function streamOpenUIPatch(
   const systemPrompt = buildArtDirectorSystemPrompt({
     research: req.research,
     pinnedImageUrls: req.pinnedImageUrls,
+    uploadedAssetRefs: req.uploadedAssetRefs,
     recipe: req.recipe,
+    mode: 'refine',
+    format: req.format,
+    prompt: req.prompt,
   });
   const userMessage = buildUserDesignMessage({
     prompt: req.prompt,
@@ -535,6 +633,7 @@ export async function streamOpenUIPatch(
     currentProgram: req.currentProgram,
     recipe: req.recipe,
     refinePatchOnly: true,
+    uploadedAssetRefs: req.uploadedAssetRefs,
   });
 
   const baseProgram = stripOpenUIFences(req.currentProgram).trim();
@@ -623,6 +722,7 @@ export async function validateAndRepairProgram(params: {
   format?: CanvasFormat | 'auto';
   research?: MonidResearchBundle | null;
   pinnedImageUrls?: string[];
+  uploadedAssetRefs?: string[];
   recipe?: GenerationRecipe;
   signal?: AbortSignal;
 }): Promise<ValidateAndRepairResult> {
@@ -641,6 +741,7 @@ export async function validateAndRepairProgram(params: {
     const systemPrompt = buildArtDirectorSystemPrompt({
       research: params.research,
       pinnedImageUrls: params.pinnedImageUrls,
+      uploadedAssetRefs: params.uploadedAssetRefs,
       recipe: params.recipe,
     });
     const repairPrompt = buildRepairPrompt({

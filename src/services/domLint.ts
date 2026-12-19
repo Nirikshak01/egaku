@@ -271,6 +271,8 @@ const TEXT_NODE_TYPES = new Set([
   'EditorialCopy',
   'KineticRepeat',
   'MetaStrip',
+  'ArcText',
+  'SpecTable',
   'LogoLockup',
   'BarcodeTag',
   'StickerBadge',
