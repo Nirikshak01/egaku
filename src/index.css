@@ -1,0 +1,273 @@
+@import "tailwindcss";
+
+:root {
+  --surface: #FFFFFF;
+  --wall: #F4F4F5;
+  --wall-strong: #ECECEF;
+  --line: #E6E6E9;
+  --ink: #0C0C0E;
+  --ink-hover: #232327;
+  --muted: #6B6B73;
+  --accent: #2B4BFF;
+  --accent-hover: #1E3AE0;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: rgba(43, 75, 255, 0.10);
+  --danger: #D92D20;
+  --danger-bg: #FEF2F2;
+  --danger-ink: #991B1B;
+  --success: #15803D;
+  --success-bg: #F0FDF4;
+  --success-ink: #14532D;
+  --warning-bg: #FFFBEB;
+  --warning-ink: #92400E;
+  --overlay: rgba(12, 12, 14, 0.45);
+}
+
+html.dark {
+  --surface: #18181B;
+  --wall: #0E0E10;
+  --wall-strong: #222226;
+  --line: #2B2B31;
+  --ink: #F4F4F5;
+  --ink-hover: #D4D4D8;
+  --muted: #A1A1AA;
+  --accent: #5B74FF;
+  --accent-hover: #7A8FFF;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: rgba(91, 116, 255, 0.16);
+  --danger: #F87171;
+  --danger-bg: #2A1215;
+  --danger-ink: #FCA5A5;
+  --success: #4ADE80;
+  --success-bg: #0F2A1A;
+  --success-ink: #86EFAC;
+  --warning-bg: #2A2112;
+  --warning-ink: #FCD34D;
+  --overlay: rgba(0, 0, 0, 0.62);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+    background-color: var(--wall);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-studio-heading {
+    font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  }
+
+  code,
+  pre {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    border-radius: 8px;
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  option {
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+}
+
+/* Neutral gallery stage — no dotted texture; the artwork carries the color. */
+.egaku-dot-matrix {
+  background-color: var(--wall);
+  background-image: none;
+}
+
+/* Engine Font Tokens */
+.egaku-font-anton {
+  font-family: "Anton", Impact, sans-serif;
+}
+
+.egaku-font-syne {
+  font-family: "Syne", sans-serif;
+}
+
+.egaku-font-serif {
+  font-family: "Instrument Serif", Georgia, serif;
+}
+
+.egaku-font-grotesk {
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.egaku-font-mono {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.egaku-font-jp {
+  font-family: "Noto Sans JP", sans-serif;
+}
+
+.egaku-canvas-root {
+  box-sizing: border-box;
+}
+
+/* CSS Halftone Dot Screen Overlays */
+.egaku-halftone-subtle {
+  background-image: radial-gradient(circle, currentColor 0.75px, transparent 0.85px);
+  background-size: 6px 6px;
+}
+
+.egaku-halftone-bold {
+  background-image: radial-gradient(circle, currentColor 1.45px, transparent 1.65px);
+  background-size: 5px 5px;
+}
+
+/* Clip Shapes for PhotoFrame */
+.egaku-clip-arch {
+  border-radius: 999px 999px 0 0;
+}
+
+.egaku-clip-circle {
+  border-radius: 9999px;
+}
+
+.egaku-clip-pill {
+  border-radius: 9999px;
+}
+
+.egaku-clip-diagonal {
+  clip-path: polygon(8% 0%, 100% 0%, 92% 100%, 0% 100%);
+}
+
+.egaku-clip-torn {
+  clip-path: polygon(
+    0% 2%, 5% 0%, 11% 3%, 17% 0%, 24% 2%, 31% 0%, 38% 3%, 46% 0%, 53% 2%, 61% 0%, 69% 3%, 77% 0%, 84% 2%, 92% 0%, 100% 3%,
+    98% 97%, 93% 100%, 86% 97%, 78% 100%, 71% 98%, 63% 100%, 55% 97%, 48% 100%, 40% 98%, 32% 100%, 24% 97%, 16% 100%, 8% 98%, 2% 100%
+  );
+}
+
+/* Landing poster wall — straight columns with a seamless vertical loop. */
+@keyframes egaku-wall-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+.egaku-wall-track {
+  animation: egaku-wall-drift 72s linear infinite;
+  will-change: transform;
+}
+
+.egaku-wall-track-reverse {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .egaku-wall-track {
+    animation: none;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .egaku-demo-caret::after {
+    content: "";
+    display: inline-block;
+    width: 0.55em;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: -0.12em;
+    background: var(--accent);
+    animation: egaku-blink 1s steps(2, start) infinite;
+  }
+}
+
+@keyframes egaku-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* CodeMirror selected statement line + layout */
+.egaku-cm-selected-line {
+  background-color: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.cm-editor {
+  height: 100%;
+}
+
+.cm-editor .cm-scroller {
+  overflow: auto;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+/* Studio responsive panels */
+.studio-left-panel {
+  width: 300px;
+}
+.studio-right-panel {
+  width: 340px;
+}
+@media (min-width: 1024px) {
+  .studio-left-panel {
+    width: var(--left-panel-width, 320px);
+  }
+  .studio-right-panel {
+    width: var(--right-panel-width, 360px);
+  }
+}
+
+/* Hero radial fade behind the headline, adapts to light/dark interface */
+.hero-radial-fade {
+  background: radial-gradient(
+    ellipse 60% 64% at 50% 50%,
+    color-mix(in srgb, var(--wall) 98%, transparent) 0%,
+    color-mix(in srgb, var(--wall) 95%, transparent) 42%,
+    color-mix(in srgb, var(--wall) 68%, transparent) 66%,
+    color-mix(in srgb, var(--wall) 0%, transparent) 90%
+  );
+}
+
+@media (max-width: 639px) {
+  .hero-radial-fade {
+    background: radial-gradient(
+      ellipse 92% 56% at 50% 45%,
+      color-mix(in srgb, var(--wall) 97%, transparent) 0%,
+      color-mix(in srgb, var(--wall) 94%, transparent) 52%,
+      color-mix(in srgb, var(--wall) 76%, transparent) 72%,
+      color-mix(in srgb, var(--wall) 0%, transparent) 96%
+    );
+  }
+}
+
+
+/* Poster wall sits just behind the radial headline fade */
+.subtle-wall-dim {
+  opacity: 0.94;
+}
