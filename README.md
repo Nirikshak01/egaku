@@ -1,8 +1,12 @@
-# egaku (描く) v2
+<p align="left">
+  <img src="public/favicon.svg" alt="Egaku mascot logo" width="80" height="80" />
+</p>
 
-**Design at the speed of a sentence.** egaku streams editable posters, thumbnails and social graphics in OpenUI Lang, right in the browser.
+# egaku (描く) v2.7
 
-egaku is a generative graphic design studio built on [`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core). A program made of 19 fixed-stage layout, typography, media and craft components streams into a live artboard that can be dragged, edited, reflowed and exported at print resolution. No API key is needed to browse the presets, edit artwork, or export.
+**Design with Egaku in one sentence.** egaku streams editable posters, thumbnails and social graphics in OpenUI Lang, right in the browser.
+
+egaku is a generative graphic design studio built on [`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core). A program made of 23 fixed-stage layout, typography, media and craft components (across 10 fonts and 9 optical/print FX) streams into a live artboard that can be dragged, edited, reflowed and exported at print resolution. No API key is needed to browse the 64 presets, edit artwork, or export.
 
 - **Live app:** [https://egaku.pages.dev](https://egaku.pages.dev)
 - **Source:** [https://github.com/Nirikshak01/egaku](https://github.com/Nirikshak01/egaku)
@@ -10,22 +14,24 @@ egaku is a generative graphic design studio built on [`@openuidev/lang-core`](ht
 
 ![egaku landing page](docs/screenshots/landing.webp)
 
-## What's new in v2
+## What's new in v2.7
 
+- **23 semantic OpenUI Lang components & 10 fonts.** Adds `GlassCard`, `AuraMesh`, `SpecTable`, and `ArcText`, plus `Bebas Neue`, `Playfair Display`, `Caveat` (`script`), and `Unbounded`, optical/print FX (`dither-mono`, `chromatic`, `matte-frame`), `DisplayType` styles (`blur-focus`, `slant-kinetic`), and `StickerBadge` shapes (`rating-box`, `hazard`).
+- **64 curated presets across 10 categories & 7 formats.** Editorial (9), Anime (8), Kinetic (8), Cinema (7), Streetwear (7), Vinyl (7), Glass (5), Product (5), Banners (5), and Brand (3) — rendered smoothly via `IntersectionObserver` lazy-mounted live `EgakuCanvas` thumbnails in `/gallery` and Studio Presets.
+- **ArtDirectorSkill (zero template cloning).** Fresh **New design** runs compose original layouts from 10 structural blueprints, font pairing rules, and a collapsible **Art direction plan** (`// PLAN:` brief), while **Edit current** patches the active canvas via `mergeStatements`.
 - **Pure static, browser-only app.** No Cloudflare Functions, no backend proxy, no server-side image fetching, and no server secrets. Every provider call, image search, image download, model download and cutout runs directly from the user's browser and IP.
-- **Brand page removed.** Routes are now `/`, `/studio` and `/docs` (plus `/dev/selftest`), with Brand links removed from navigation, docs and screenshots.
-- **Direct public image search.** Wallhaven searches run in the browser through the CORS-enabled Jina Reader (`r.jina.ai`) because Wallhaven's API does not send browser CORS headers; the app itself never proxies or scrapes wallpaper sources. Unsplash, Openverse, Wikimedia Commons and Iconify are called directly from the browser.
+- **Direct public image search.** Wallhaven searches run in the browser through the CORS-enabled Jina Reader (`r.jina.ai`) because Wallhaven's API does not send browser CORS headers. Unsplash, Openverse, Wikimedia Commons and Iconify are called directly from the browser.
 - **Direct BYOK generation.** OpenRouter, OpenAI, Gemini, Anthropic (with the browser access header) and custom OpenAI-compatible endpoints stream directly from the browser. Keys stay in `localStorage`.
-- **Export and cutout without a server.** Remote images are fetched directly with CORS, falling back to a browser-side `wsrv.nl` request for hosts that block CORS; background removal still runs on-device with ModNet.
+- **Export and cutout without a server.** Remote images are fetched directly with CORS, falling back to a browser-side `wsrv.nl` request for hosts that block CORS; background removal runs on-device with ModNet.
 
 ## What it does
 
 - **Streaming artboards.** OpenUI Lang code streams token by token into the same renderer used for thumbnails, studio previews and exports. Try it on the landing page or in the studio.
 - **Direct manipulation.** Select blocks on the canvas to drag, resize, rotate, crop photos, edit text inline, nudge with arrow keys, duplicate, delete and reorder layers. Every change stays in sync with the OpenUI Lang source and can be undone or redone.
 - **Code editing with round-trip AST safety.** The Code tab is a CodeMirror editor with diagnostics and line highlighting. Serializing and reparsing a program produces the same AST; copy and paste are separate undo steps.
-- **12 real presets across 7 formats.** Anime, editorial, automotive, food, hardware, event, thumbnail and logo sheets open straight into the studio. Every preset reflows across all seven canvas formats.
+- **64 studio presets across 10 categories & 7 formats.** Cinema, Anime, Streetwear, Kinetic, Editorial, Vinyl, Glass, Product, Banners, and Brand sheets filterable by category, format ratio, and keyword search. Every preset reflows across all seven canvas formats.
 - **Prompt generation with your own key.** Connect OpenRouter, OpenAI, Google Gemini, Anthropic, NVIDIA NIM, OpenUI / Thesys, or a custom OpenAI-compatible endpoint. Keys are stored in browser `localStorage` only and sent directly to the endpoint you configure.
-- **Optional Monid research with public fallback.** With a Monid key, egaku can run `Discover → Inspect → Run` against a brand URL or topic to extract copy, palette hints and reference imagery before writing the design program. Paid runs show a price and require approval against your per-research cap. If a Monid request fails or returns no usable assets, egaku automatically falls back to Wallhaven and the other enabled public image sources.
+- **Optional Monid research with public fallback.** With a Monid key, egaku runs `Discover → Inspect → Run` against a brand URL or topic to extract copy, palette hints and reference imagery before writing the design program. Paid runs show a price and require approval against your per-research cap. If a Monid request fails or returns no usable assets, egaku automatically falls back to Wallhaven and the other enabled public image sources.
 - **Public image sources.** Search and insert images from Wallhaven (keyless, SFW), Unsplash (free access key), Openverse and Wikimedia Commons, and icons from Iconify. Toggle sources and add an Unsplash Access Key under **API keys → Image sources**. If Monid is disabled, has no key, or fails, egaku tries Wallhaven first and then the other enabled sources. Upload local files or paste an image URL. Background removal runs on-device with ModNet through Transformers.js.
 - **Client-side export.** Export PNG, JPG, WebP or PDF at 1×, 2× or 4×, plus the raw `.oui` source and a portable `.egaku.json` bundle with embedded uploaded assets. Exports rasterize the same fixed-stage render as the studio.
 - **Autosave and sharing.** Designs autosave to IndexedDB. Share links compress the OpenUI Lang program into the URL hash with lz-string.
@@ -98,14 +104,18 @@ Every component is registered with official `defineComponent` and Zod schemas in
 | `SplitPanels` | Canvas & layout | `(slices, direction, gap, imageUrl, duotone, skew, children)` |
 | `LayeredStage` | Canvas & layout | `(backLayer, subjectLayer, frontLayer)` |
 | `BentoPoster` | Canvas & layout | `(columns, gap, radius, borderColor, children)` |
+| `GlassCard` | Canvas & layout | `(blur, opacity, tint, borderOpacity, radius, padding, children)` |
 | `DisplayType` | Typography | `(text, font, size, style, color, blendMode, align)` |
 | `VerticalType` | Typography | `(text, font, size, color, tracking, position)` |
 | `EditorialCopy` | Typography | `(text, columns, serif, size, color, uppercase)` |
 | `KineticRepeat` | Typography | `(text, count, font, style, color)` |
 | `MetaStrip` | Typography | `(left, center, right, borderTop, borderBottom, color)` |
+| `ArcText` | Typography | `(text, shape, font, size, color, letterSpacing, rotate)` |
+| `SpecTable` | Typography | `(rows, variant, columns, dividerColor, color)` |
 | `PhotoFrame` | Visuals & media | `(src, fit, duotone, clipShape, contrast, overlayText, focalX, focalY, zoom, cutout)` |
 | `IconMark` | Visuals & media | `(icon, size, color, bg, shape)` |
 | `GeoShape` | Visuals & media | `(shape, color, secondaryColor, opacity, blendMode)` |
+| `AuraMesh` | Visuals & media | `(colors, style, intensity, blur)` |
 | `BarcodeTag` | Visuals & media | `(code, label, color, orientation)` |
 | `StickerBadge` | Visuals & media | `(text, subtext, shape, bg, color, rotate)` |
 | `RoughMark` | Craft & logos | `(kind, color, strokeWidth)` |
@@ -128,7 +138,7 @@ src/
                 exporter, storage, share, theme, domLint
 public/
   posters/      Pre-rendered WebP preset thumbnails generated by the engine
-  favicon.svg   Brand mark favicon
+  favicon.svg   Egaku mascot logo favicon
   _redirects    SPA fallback to /index.html
 ```
 
@@ -159,15 +169,15 @@ The interface uses CSS custom properties in `src/index.css` with light and dark 
 - **Palette:** wall, surface, line, ink, muted and a single cobalt accent, with success, warning and danger tokens for both themes. Dark mode changes the interface only; artwork colors stay exactly as authored.
 - **Typography:** Instrument Sans for UI, a self-hosted serif/mono/display family set for artwork and code. Monospace is reserved for code, signatures and metadata, never for interface labels.
 - **Layout:** 8px spacing grid, 8px radius on controls, 0px radius on artwork. Headings and labels use sentence case. Cards and panels step up by border and surface contrast rather than heavy shadows.
-- **Logo:** `public/favicon.svg` and `src/components/EgakuLogo.tsx` implement the mark as a flat one-color square frame with an open top-right corner and a brush stroke sweeping from inside out. It stays readable at 16px and pairs with the lowercase `egaku` wordmark. Variant 1 is used across the app and favicon.
+- **Logo:** `public/favicon.svg` holds the Egaku mascot sticker SVG logo, rendered by `src/components/EgakuLogo.tsx` across the app, favicon, and README alongside the lowercase `egaku` wordmark.
 - **Motion:** the landing poster wall drifts slowly in alternating columns, with the hero radial fade adapting to the active theme. `prefers-reduced-motion: reduce` stops the animation and leaves the wall fully visible.
 
 ## Verification
 
-- **Unit and service tests:** `npm test` runs 37 tests covering the engine, parser, serializer, tree edits, schema introspection, program transforms, presets, BYOK providers, direct browser fetch, Monid extraction and fallback, generator prompts, exporter dimensions, share links, Wallhaven reader URL construction and payload parsing, Unsplash mapping, client-side image relay URLs, privacy copy and image source settings.
+- **Unit and service tests:** `npm test` runs 38 tests covering all 23 components, 10 fonts, 64 presets (with exact `parse(serialize(parse(code)))` round-trip, unique IDs, and 10-category/7-format coverage), parser, serializer, tree edits, schema introspection, program transforms, ArtDirectorSkill anti-cloning, BYOK providers, direct browser fetch, Monid extraction and fallback, generator prompts, exporter dimensions, share links, Wallhaven reader URL construction and payload parsing, Unsplash mapping, client-side image relay URLs, privacy copy and image source settings.
 - **Type check:** `npm run lint`.
-- **Browser engine self-test:** open `/dev/selftest`. It renders 85 cases: 12 native presets, 72 reflows (every preset in every other format) and an `Adjust()` wrapper round-trip. Each case checks parsing, zero unresolved references, AST round-trip equality, text fit, horizontal clipping, artboard bounds, text collisions and `data-node-id` coverage.
-- **Preset thumbnails:** `public/posters/*.webp` are rendered from the same engine presets used by the studio and 4× exports, so gallery cards, studio and exports show the same composition.
+- **Browser engine self-test:** open `/dev/selftest`. It renders 449 cases: 64 native presets, 384 reflows (every preset in every other format) and an `Adjust()` wrapper round-trip. Each case checks parsing, zero unresolved references, AST round-trip equality, text fit, horizontal clipping, artboard bounds, text collisions and `data-node-id` coverage.
+- **Live lazy thumbnails:** Gallery, Studio Presets, and Landing hero cards render through `PresetThumbnail` with `IntersectionObserver` lazy-mounting and cached AST parsing so all 64 presets stay accurate and smooth without missing static images.
 
 ## Deploy to Cloudflare Pages
 
@@ -218,7 +228,7 @@ A custom domain or `*.pages.dev` URL works with no additional routing configurat
 - **Poster artwork in presets:** rendered by the egaku engine from OpenUI Lang programs. The three anime presets (`anime-neon-split`, `anime-arch-cover`, `anime-bento-zine`) use Wallhaven key art with source IDs credited in the artwork and preset metadata (`wallhaven-42kkgm`, `wallhaven-9moe1x`, `wallhaven-13vmo3`).
 - **Public asset search:** Wallhaven (SFW results only, keyless via browser-side Jina Reader), Unsplash (free access key, direct browser request), Openverse, Wikimedia Commons and Iconify. Results keep their source attribution and license links; check each asset's license before commercial use.
 - **Background removal:** ModNet via `@huggingface/transformers` (Transformers.js), executed locally in the browser.
-- **Fonts:** Instrument Sans, Instrument Serif, Anton, Syne, Space Grotesk, Plus Jakarta Sans, JetBrains Mono and Noto Sans JP, self-hosted from Google Fonts under the SIL Open Font License / Apache 2.0.
+- **Fonts:** Instrument Sans, Instrument Serif, Anton, Syne, Space Grotesk, Plus Jakarta Sans, JetBrains Mono, Noto Sans JP, Bebas Neue, Playfair Display, Caveat (`script`), and Unbounded from Google Fonts under the SIL Open Font License / Apache 2.0.
 - **Icons:** Lucide (ISC) in the interface; Iconify collections for artwork icons (per-collection licenses).
 - **Engine and libraries:** `@openuidev/lang-core` (OpenUI Lang grammar and streaming parser), React, Vite, Tailwind CSS, CodeMirror 6, Zod, roughjs, modern-screenshot, jsPDF and lz-string.
 
