@@ -51,6 +51,11 @@ export default defineConfig(() => {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
       exclude: ['@huggingface/transformers'],
     },
+    server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true,
+    },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
