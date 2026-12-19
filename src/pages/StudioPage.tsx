@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   Code2,
   Copy,
+  Crosshair,
   Grid,
+  Hand,
   Layers as LayersIcon,
   Loader2,
+  MousePointer2,
   Play,
   Plus,
   Redo2,
@@ -16,9 +20,13 @@ import {
   X,
 } from 'lucide-react';
 import { CanvasEditorOverlay } from '../components/CanvasEditorOverlay';
-import { DirectorSidebar } from '../components/DirectorSidebar';
+import {
+  DirectorSidebar,
+  type AttachedImageItem,
+  type ChatMessageItem,
+} from '../components/DirectorSidebar';
 import { ImageDrawer } from '../components/ImageDrawer';
-import { InspectorPanel } from '../components/InspectorPanel';
+import { InspectorPanel, type InspectorTab } from '../components/InspectorPanel';
 import { LayersPanel } from '../components/LayersPanel';
 import { MyDesignsModal } from '../components/MyDesignsModal';
 import { PresetsDrawer } from '../components/PresetsDrawer';
@@ -91,6 +99,7 @@ import {
   streamOpenUIPatch,
   validateAndRepairProgram,
 } from '../services/generator';
+import { selectBlueprintForPrompt } from '../services/artDirectorSkill';
 import {
   loadMonidConfig,
   researchWithMonid,
@@ -100,6 +109,8 @@ import {
   type PaidRunApprovalRequest,
 } from '../services/monid';
 import {
+  detectPreferredImageSource,
+  formatToOrientation,
   loadPublicAssetSettings,
   resolvePhotoQueryUrl,
   savePublicAssetSettings,
@@ -110,6 +121,7 @@ import {
   importDesignBundle,
   makeDesignId,
   resolveAssetUrl,
+  saveAssetBlob,
   saveSavedDesign,
   type SavedDesign,
 } from '../services/storage';
@@ -168,9 +180,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     return stored >= 240 && stored <= 520 ? stored : 320;
   });
   const [rightWidth, setRightWidth] = useState<number>(() => {
-    if (typeof window === 'undefined') return 360;
+    if (typeof window === 'undefined') return 380;
     const stored = Number(window.localStorage.getItem('egaku_right_panel_width'));
-    return stored >= 280 && stored <= 600 ? stored : 360;
+    return stored >= 280 && stored <= 600 ? stored : 380;
   });
   const [resizingPanel, setResizingPanel] = useState<'left' | 'right' | null>(null);
   const [mobileSheet, setMobileSheet] = useState<'create' | 'layers' | 'edit' | 'code' | null>(null);
@@ -227,6 +239,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   const [myDesignsOpen, setMyDesignsOpen] = useState<boolean>(false);
   const [backgroundBusyNodeId, setBackgroundBusyNodeId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<'prompt' | 'layers'>('prompt');
+  const [rightTab, setRightTab] = useState<InspectorTab>('inspect');
 
   // Zoom, Pan & Safe Guides
   const [zoomMode, setZoomMode] = useState<'fit' | 'manual'>('fit');
@@ -234,6 +247,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   const [fitZoomRatio, setFitZoomRatio] = useState<number>(1);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState<boolean>(false);
+  const [canvasTool, setCanvasTool] = useState<'select' | 'pan'>('select');
   const [showSafeGuides, setShowSafeGuides] = useState<boolean>(false);
 
   // Settings, Presets, Director State
@@ -252,6 +266,10 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   const [brandUrlInput, setBrandUrlInput] = useState<string>('');
   const [generationMode, setGenerationMode] = useState<'generate' | 'refine'>('generate');
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessageItem[]>([]);
+  const [attachedImages, setAttachedImages] = useState<AttachedImageItem[]>([]);
+  const [uploadingChatImage, setUploadingChatImage] = useState<boolean>(false);
+  const lastPromptRef = useRef<string>('');
   const [researchBundle, setResearchBundle] = useState<MonidResearchBundle | null>(null);
   const [pinnedImageUrls, setPinnedImageUrls] = useState<string[]>([]);
   const [designControls, setDesignControls] = useState<DesignControlsSet | null>(null);
@@ -650,17 +668,22 @@ export const StudioPage: React.FC<StudioPageProps> = ({
       if (query.startsWith('asset:')) {
         return resolveAssetUrl(query);
       }
+      const orientation = formatToOrientation(activeFormat);
+      const preferredSource = detectPreferredImageSource(query);
       return resolvePhotoQueryUrl(
         query,
         monidActive
           ? async (q) => {
-              const bundle = await researchWithMonid(q, undefined, monidConfig);
+              const bundle = await researchWithMonid(q, undefined, monidConfig, {
+                orientation,
+                preferredSource,
+              });
               return bundle.imageUrls[0] ?? null;
             }
           : undefined
       );
     },
-    [monidActive, monidConfig]
+    [activeFormat, monidActive, monidConfig]
   );
 
   // Keep selection valid and normalized to the inner node (Adjust wrapper transparent)
@@ -1143,13 +1166,70 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     }, 20);
   };
 
+  const appendChatMessage = useCallback(
+    (msg: Omit<ChatMessageItem, 'id' | 'timestamp'>) => {
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          ...msg,
+          id: `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          timestamp: Date.now(),
+        },
+      ]);
+    },
+    []
+  );
+
+  const handleUploadChatImages = useCallback(
+    async (files: FileList | File[]) => {
+      const list = Array.from(files);
+      if (list.length === 0) return;
+      setUploadingChatImage(true);
+      try {
+        const added: AttachedImageItem[] = [];
+        for (const file of list) {
+          if (!file.type.startsWith('image/')) {
+            showToast(`Skipped “${file.name}”: only image files can be uploaded.`);
+            continue;
+          }
+          if (file.size > 18 * 1024 * 1024) {
+            showToast(`Skipped “${file.name}”: exceeds 18 MB upload limit.`);
+            continue;
+          }
+          const saved = await saveAssetBlob(file, file.name || 'upload');
+          const previewUrl = URL.createObjectURL(file);
+          added.push({
+            id: saved.id,
+            ref: saved.ref,
+            name: file.name || 'Uploaded image',
+            previewUrl,
+          });
+        }
+        if (added.length > 0) {
+          setAttachedImages((prev) => [...prev, ...added]);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? `Upload failed: ${err.message}` : 'Image upload failed.');
+      } finally {
+        setUploadingChatImage(false);
+      }
+    },
+    [showToast]
+  );
+
+  const handleRemoveAttachedImage = useCallback((id: string) => {
+    setAttachedImages((prev) => prev.filter((img) => img.id !== id));
+  }, []);
+
   const handleRunResearch = async () => {
-    const query = promptInput.trim() || activePreset.title;
+    const query = promptInput.trim() || lastPromptRef.current || activePreset.title;
     setIsResearching(true);
     setGenerationError(null);
     try {
       const bundle = await researchWithMonid(query, brandUrlInput, monidConfig, {
         approvePaidRun: requestPaidRunApproval,
+        orientation: formatToOrientation(activeFormat),
+        preferredSource: detectPreferredImageSource(query),
       });
       setResearchBundle(bundle);
     } catch (err) {
@@ -1167,15 +1247,50 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     }
 
     const cleanPrompt = promptInput.trim();
-    if (!cleanPrompt) {
-      setGenerationError('Enter an art direction prompt in the Creative Director sidebar.');
+    const currentAttachments = attachedImages;
+
+    if (!cleanPrompt && currentAttachments.length === 0) {
+      setGenerationError('Type a message or attach an image in the chat box.');
       return;
     }
 
+    // Record user turn immediately & clear composer
+    appendChatMessage({
+      role: 'user',
+      text: cleanPrompt,
+      mode: generationMode,
+      images: currentAttachments.length > 0 ? currentAttachments : undefined,
+    });
+    setPromptInput('');
+    setAttachedImages([]);
+
+    // Image-only send: place directly on canvas (works even in zero-key mode)
+    if (!cleanPrompt && currentAttachments.length > 0) {
+      let nextCode = sourceCodeRef.current;
+      for (const img of currentAttachments) {
+        nextCode = insertAssetIntoProgram(nextCode, img.ref, 'photo');
+      }
+      applyProgramChange(nextCode, true);
+      const count = currentAttachments.length;
+      appendChatMessage({
+        role: 'assistant',
+        tone: 'success',
+        text: `Added ${count} uploaded image${count === 1 ? '' : 's'} to your canvas.`,
+      });
+      showToast(`Added ${count} image${count === 1 ? '' : 's'} to canvas`);
+      return;
+    }
+
+    lastPromptRef.current = cleanPrompt;
+
     if (!hasApiKey) {
-      setGenerationError(
-        `No API key configured for ${activeProviderPreset.name}. Click API Keys to add your key.`
-      );
+      const msg = `No API key configured for ${activeProviderPreset.name}. Click API keys to add your key.`;
+      setGenerationError(msg);
+      appendChatMessage({
+        role: 'assistant',
+        tone: 'error',
+        text: msg,
+      });
       return;
     }
 
@@ -1191,11 +1306,27 @@ export const StudioPage: React.FC<StudioPageProps> = ({
 
     try {
       // 1. Asset-first research (Monid Discover→Inspect→Run with approval/cap, or public fallback)
+      const preferredSource = detectPreferredImageSource(cleanPrompt);
+      const orientation = formatToOrientation(activeFormat);
+      const hasImageSearchIntent =
+        /\b(image|images|photo|photos|picture|pic|wallpaper|wallhaven|unsplash|openverse|wikimedia|scrape|search|background|replace|swap|fetch|find)\b/i.test(
+          cleanPrompt
+        );
+      const uploadedOnlyPrompt =
+        currentAttachments.length > 0 && !hasImageSearchIntent && !brandUrlInput.trim();
+      const shouldResearch =
+        !uploadedOnlyPrompt &&
+        (generationMode === 'generate' ||
+          Boolean(brandUrlInput.trim()) ||
+          hasImageSearchIntent);
+
       let bundle = researchBundle;
-      if (generationMode === 'generate' || brandUrlInput.trim()) {
+      if (shouldResearch) {
         setIsResearching(true);
         bundle = await researchWithMonid(cleanPrompt, brandUrlInput, monidConfig, {
           approvePaidRun: requestPaidRunApproval,
+          orientation,
+          preferredSource,
         });
         setResearchBundle(bundle);
         setIsResearching(false);
@@ -1221,6 +1352,18 @@ export const StudioPage: React.FC<StudioPageProps> = ({
       };
 
       // 3. Stream: full program for New, changed-statements-only patch (mergeStatements) for Iterate
+      const uploadedAssetRefs = Array.from(
+        new Set([
+          ...currentAttachments.map((a) => a.ref),
+          ...pinnedImageUrls.filter((u) => u.startsWith('asset:')),
+        ])
+      );
+      const effectivePinned =
+        currentAttachments.length > 0
+          ? Array.from(new Set([...pinnedImageUrls, ...currentAttachments.map((a) => a.ref)]))
+          : pinnedImageUrls;
+
+      let generatedPlanLines: string[] = [];
       if (generationMode === 'refine') {
         const result = await streamOpenUIPatch({
           prompt: cleanPrompt,
@@ -1228,7 +1371,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           mode: 'refine',
           currentProgram: sourceCodeRef.current,
           research: bundle,
-          pinnedImageUrls,
+          pinnedImageUrls: effectivePinned,
+          uploadedAssetRefs,
           providerId: byokSettings.activeProvider,
           providerConfig: activeProviderConfig,
           signal: controller.signal,
@@ -1242,7 +1386,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           format: activeFormat,
           mode: 'generate',
           research: bundle,
-          pinnedImageUrls,
+          pinnedImageUrls: effectivePinned,
+          uploadedAssetRefs,
           providerId: byokSettings.activeProvider,
           providerConfig: activeProviderConfig,
           signal: controller.signal,
@@ -1250,6 +1395,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           onUpdate: streamUpdate,
         });
         latestProgram = result.program;
+        generatedPlanLines = result.planLines;
       }
 
       if (controller.signal.aborted) return;
@@ -1259,7 +1405,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
         return;
       }
 
-      // 4. Validate + repair at most once
+      // 4. Validate + repair at most once (keep effectivePinned & uploadedAssetRefs intact!)
       const validation = await validateAndRepairProgram({
         program: latestProgram,
         providerId: byokSettings.activeProvider,
@@ -1267,7 +1413,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
         prompt: cleanPrompt,
         format: activeFormat,
         research: bundle,
-        pinnedImageUrls,
+        pinnedImageUrls: effectivePinned,
+        uploadedAssetRefs,
         recipe,
         signal: controller.signal,
       });
@@ -1334,12 +1481,51 @@ export const StudioPage: React.FC<StudioPageProps> = ({
       setSaveNonce((n) => n + 1);
       setSelectedNodeId(null);
       setCropMode(false);
-      showToast(
-        `Design ready · recipe: ${recipe.title}${
-          validation.repairSucceeded ? ' · repaired once' : ''
-        }${lintNote}`,
-        6000
-      );
+      const activeBlueprint = selectBlueprintForPrompt(cleanPrompt, activeFormat);
+      const summaryParts: string[] = [
+        generationMode === 'refine'
+          ? `Updated · ${recipe.title}`
+          : `Design ready · ${activeBlueprint.name}`,
+      ];
+      const usedUploadsCount = uploadedAssetRefs.filter((ref) => finalCode.includes(ref)).length;
+      if (usedUploadsCount > 0) {
+        summaryParts.push(
+          `${usedUploadsCount} uploaded image${usedUploadsCount === 1 ? '' : 's'} used`
+        );
+      } else if (shouldResearch && bundle && bundle.imageUrls.length > 0) {
+        const srcList =
+          bundle.toolsUsed.length > 0
+            ? bundle.toolsUsed.join(', ')
+            : bundle.source === 'monid'
+            ? 'Monid'
+            : 'public sources';
+        summaryParts.push(`${bundle.imageUrls.length} images via ${srcList}`);
+      }
+      if (validation.repairSucceeded) summaryParts.push('repaired once');
+      const readyMsg = `${summaryParts.join(' · ')}${lintNote}`;
+      const planLines =
+        generationMode === 'generate'
+          ? generatedPlanLines.length > 0
+            ? generatedPlanLines
+            : [
+                `Skeleton = ${activeBlueprint.name}`,
+                `Fonts = ${activeBlueprint.fontPairings.join(' + ')}`,
+                `Components = ${activeBlueprint.recommendedComponents.slice(0, 6).join(', ')}`,
+                ...(usedUploadsCount > 0
+                  ? [`Assets = ${usedUploadsCount} uploaded image${usedUploadsCount === 1 ? '' : 's'}`]
+                  : bundle && bundle.imageUrls.length > 0
+                  ? [`Assets = ${bundle.imageUrls.length} researched (${bundle.toolsUsed.join(', ') || bundle.source})`]
+                  : [`FX = ${activeBlueprint.fxSuggestion}`]),
+              ]
+          : undefined;
+      appendChatMessage({
+        role: 'assistant',
+        tone: 'success',
+        text: readyMsg,
+        planLines,
+        planSource: generatedPlanLines.length > 0 ? 'ai' : 'blueprint',
+      });
+      showToast(readyMsg, 6000);
 
       // 6. Generative controls: ask the model for a small OpenUI Lang panel
       //    (3 headlines, 3 palettes, 2 layout variants) rendered as editable chips.
@@ -1369,7 +1555,13 @@ export const StudioPage: React.FC<StudioPageProps> = ({
       }
     } catch (err) {
       if ((err as { name?: string })?.name !== 'AbortError') {
-        setGenerationError(err instanceof Error ? err.message : 'Generation failed.');
+        const msg = err instanceof Error ? err.message : 'Generation failed.';
+        setGenerationError(msg);
+        appendChatMessage({
+          role: 'assistant',
+          tone: 'error',
+          text: msg,
+        });
       }
     } finally {
       setIsResearching(false);
@@ -1381,7 +1573,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
 
   const handleInjectAsset = async (value: string, kind: 'photo' | 'icon', label?: string) => {
     if (!ensureEditable()) return;
-    const nextCode = insertAssetIntoProgram(sourceCode, value, kind);
+    const nextCode = insertAssetIntoProgram(sourceCodeRef.current, value, kind);
     applyProgramChange(nextCode, true);
     try {
       await navigator.clipboard.writeText(value);
@@ -1394,6 +1586,16 @@ export const StudioPage: React.FC<StudioPageProps> = ({
         : `Inserted icon ${value} & copied ID`
     );
   };
+
+  const handleUseImageOnCanvas = useCallback(
+    (img: AttachedImageItem) => {
+      if (!ensureEditable()) return;
+      const nextCode = insertAssetIntoProgram(sourceCodeRef.current, img.ref, 'photo');
+      applyProgramChange(nextCode, true);
+      showToast(`Added “${img.name}” to canvas`);
+    },
+    [ensureEditable, applyProgramChange, showToast]
+  );
 
   const handleQuickCopy = async () => {
     try {
@@ -1435,6 +1637,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     if (pinchRef.current.active) return;
     const target = e.target as HTMLElement;
     if (target.closest('button, a, input, textarea, select, [data-no-pan="true"]')) return;
+    if (canvasTool === 'pan') {
+      e.preventDefault();
+    }
     setIsPanning(true);
     panStartRef.current = {
       x: e.clientX,
@@ -1505,6 +1710,15 @@ export const StudioPage: React.FC<StudioPageProps> = ({
       if (e.key === 'Escape') {
         if (cropMode) setCropMode(false);
         else setSelectedNodeId(null);
+        return;
+      }
+
+      if (!mod && key === 'v') {
+        setCanvasTool('select');
+        return;
+      }
+      if (!mod && key === 'h') {
+        setCanvasTool('pan');
         return;
       }
 
@@ -1586,6 +1800,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
         }}
         showSafeGuides={showSafeGuides}
         onToggleSafeGuides={() => setShowSafeGuides((v) => !v)}
+        canvasTool={canvasTool}
+        onChangeCanvasTool={setCanvasTool}
         onOpenPresets={() => setPresetsOpen(true)}
         onOpenMyDesigns={() => setMyDesignsOpen(true)}
         monidActive={monidActive}
@@ -1718,25 +1934,19 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                 <DirectorSidebar
                   prompt={promptInput}
                   onChangePrompt={setPromptInput}
-                  brandUrl={brandUrlInput}
-                  onChangeBrandUrl={setBrandUrlInput}
                   mode={generationMode}
                   onChangeMode={setGenerationMode}
+                  messages={chatMessages}
+                  attachedImages={attachedImages}
+                  uploadingImage={uploadingChatImage}
+                  onUploadImages={handleUploadChatImages}
+                  onRemoveAttachedImage={handleRemoveAttachedImage}
+                  onUseImageOnCanvas={handleUseImageOnCanvas}
                   isGenerating={isGenerating}
                   isResearching={isResearching}
                   streamedChars={streamedChars}
-                  onGenerate={handleGenerate}
+                  onSend={handleGenerate}
                   onCancelStream={stopAllStreams}
-                  onRunResearch={handleRunResearch}
-                  monidEnabled={monidConfig.enabled}
-                  researchBundle={researchBundle}
-                  pinnedImageUrls={pinnedImageUrls}
-                  onTogglePinImage={(url) =>
-                    setPinnedImageUrls((prev) =>
-                      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
-                    )
-                  }
-                  onInjectAsset={handleInjectAsset}
                   designControls={designControls}
                   controlsBusy={controlsBusy}
                   onApplyHeadline={handleApplyHeadline}
@@ -1790,7 +2000,11 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           aria-label="Precision Artboard Stage"
           style={{ touchAction: 'none' }}
           className={`flex-1 min-w-0 min-h-0 relative egaku-dot-matrix flex items-center justify-center overflow-hidden ${
-            isPanning ? 'cursor-grabbing' : 'cursor-grab'
+            isPanning
+              ? 'cursor-grabbing'
+              : canvasTool === 'pan'
+              ? 'cursor-grab'
+              : 'cursor-default'
           }`}
         >
           {/* Live Streaming OpenUI Lang Indicator Badge */}
@@ -1863,6 +2077,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               zoom={effectiveZoom}
               formatSpec={formatSpec}
               cropMode={cropMode}
+              panMode={canvasTool === 'pan'}
               disabled={hasParseErrors}
               onSelect={handleSelectNode}
               onAdjust={handleAdjust}
@@ -1895,12 +2110,55 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           {/* Bottom Floating Quick-Bar */}
           <div
             data-no-pan="true"
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-[var(--surface)] border border-[var(--line)] shadow-sm px-1.5 py-1 flex items-center gap-1 max-w-[calc(100%-1.5rem)] overflow-x-auto" style={{ touchAction: 'pan-x' }}
+            className="no-scrollbar absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-[var(--surface)] border border-[var(--line)] rounded-xl shadow-sm px-1.5 py-1 flex items-center gap-0.5 sm:gap-1 max-w-[calc(100%-1rem)] overflow-x-auto"
+            style={{ touchAction: 'pan-x' }}
           >
+            {/* Mobile / Tablet Select & Hand Pan tool toggle */}
+            <div
+              role="group"
+              aria-label="Canvas interaction tool"
+              className="lg:hidden inline-flex items-center bg-[var(--wall)] border border-[var(--line)] rounded-lg p-0.5 gap-0.5 shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => setCanvasTool('select')}
+                aria-pressed={canvasTool === 'select'}
+                aria-label="Select tool"
+                title="Select & edit elements"
+                data-testid="mobile-tool-select"
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-md transition-colors cursor-pointer ${
+                  canvasTool === 'select'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                <MousePointer2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCanvasTool('pan')}
+                aria-pressed={canvasTool === 'pan'}
+                aria-label="Hand pan tool"
+                title="Pan canvas"
+                data-testid="mobile-tool-pan"
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-md transition-colors cursor-pointer ${
+                  canvasTool === 'pan'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                <Hand className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <span className="lg:hidden h-4 w-px bg-[var(--line)] mx-0.5 shrink-0" aria-hidden="true" />
+
             <button
               type="button"
               onClick={handleReplayStream}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              aria-label={isStreamingReplay ? 'Stop replay' : 'Replay stream'}
+              title={isStreamingReplay ? 'Stop replay' : 'Replay stream'}
+              className={`inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isStreamingReplay
                   ? 'bg-[var(--danger)] text-[var(--surface)]'
                   : 'text-[var(--ink)] hover:bg-[var(--wall)]'
@@ -1908,20 +2166,18 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             >
               {isStreamingReplay ? (
                 <>
-                  <Square className="w-3 h-3 fill-current" />
-                  <span className="sm:hidden">Stop</span>
+                  <Square className="w-3.5 h-3.5 sm:w-3 sm:h-3 fill-current" />
                   <span className="hidden sm:inline">Stop replay</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-3 h-3 fill-current" />
-                  <span className="sm:hidden">Replay</span>
+                  <Play className="w-3.5 h-3.5 sm:w-3 sm:h-3 fill-current" />
                   <span className="hidden sm:inline">Replay stream</span>
                 </>
               )}
             </button>
 
-            <span className="h-4 w-px bg-[var(--line)]" aria-hidden="true" />
+            <span className="hidden sm:inline h-4 w-px bg-[var(--line)] shrink-0" aria-hidden="true" />
 
             <button
               type="button"
@@ -1930,7 +2186,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               aria-label="Undo"
               title="Undo (Ctrl+Z)"
               data-testid="undo-button"
-              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--wall)] disabled:opacity-35 cursor-pointer disabled:cursor-default whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1 w-8 h-8 sm:w-auto sm:h-auto sm:px-2 sm:py-1 rounded-lg text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--wall)] disabled:opacity-35 cursor-pointer disabled:cursor-default whitespace-nowrap shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Undo</span>
@@ -1943,43 +2199,44 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               aria-label="Redo"
               title="Redo (Ctrl+Shift+Z)"
               data-testid="redo-button"
-              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--wall)] disabled:opacity-35 cursor-pointer disabled:cursor-default whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1 w-8 h-8 sm:w-auto sm:h-auto sm:px-2 sm:py-1 rounded-lg text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--wall)] disabled:opacity-35 cursor-pointer disabled:cursor-default whitespace-nowrap shrink-0"
             >
               <Redo2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Redo</span>
             </button>
 
-            <span className="h-4 w-px bg-[var(--line)]" aria-hidden="true" />
+            <span className="hidden sm:inline h-4 w-px bg-[var(--line)] shrink-0" aria-hidden="true" />
 
             <button
               type="button"
               onClick={handleQuickCopy}
               aria-label="Copy OpenUI Lang"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--wall)] whitespace-nowrap shrink-0 cursor-pointer"
+              title="Copy OpenUI Lang"
+              className="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-2.5 sm:py-1 rounded-lg text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--wall)] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedQuick ? (
                 <Check className="w-3.5 h-3.5 text-[var(--success)]" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
-              {copiedQuick ? (
-                <span>Copied</span>
-              ) : (
-                <>
-                  <span className="sm:hidden">Copy</span>
-                  <span className="hidden sm:inline">Copy OpenUI Lang</span>
-                </>
-              )}
+              <span className="hidden sm:inline">
+                {copiedQuick ? 'Copied' : 'Copy OpenUI Lang'}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowSafeGuides((v) => !v)}
               aria-label="Toggle guides"
-              className="md:hidden inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--wall)] whitespace-nowrap shrink-0 cursor-pointer"
+              aria-pressed={showSafeGuides}
+              title="Toggle guides"
+              className={`lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0 cursor-pointer ${
+                showSafeGuides
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--ink)] hover:bg-[var(--wall)]'
+              }`}
             >
               <Grid className="w-3.5 h-3.5" />
-              <span>Guides</span>
             </button>
 
             <span
@@ -1993,9 +2250,12 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               <button
                 type="button"
                 onClick={() => setPanOffset({ x: 0, y: 0 })}
-                className="px-2 py-1 text-[11px] text-[var(--accent)] hover:bg-[var(--wall)] whitespace-nowrap shrink-0 cursor-pointer"
+                aria-label="Center canvas"
+                title="Center canvas"
+                className="inline-flex items-center justify-center gap-1 w-8 h-8 sm:w-auto sm:h-auto sm:px-2 sm:py-1 rounded-lg text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--wall)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Center
+                <Crosshair className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Center</span>
               </button>
             ) : null}
           </div>
@@ -2036,6 +2296,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               selectedNodeId={selectedNodeId}
               hasErrors={hasParseErrors}
               cropMode={cropMode}
+              activeTab={rightTab}
+              onTabChange={setRightTab}
               onCodeChange={handleCodeChange}
               onPasteCode={handlePastedCode}
               onResetPreset={handleResetPreset}
@@ -2049,25 +2311,45 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               onTweakDuotone={handleTweakDuotone}
               onNotify={(msg) => showToast(msg)}
               onCloseMobile={() => setRightOpen(false)}
+              brandUrl={brandUrlInput}
+              onChangeBrandUrl={setBrandUrlInput}
+              monidEnabled={monidConfig.enabled}
+              isResearching={isResearching}
+              onRunResearch={handleRunResearch}
+              researchBundle={researchBundle}
+              pinnedImageUrls={pinnedImageUrls}
+              onTogglePinImage={(url) =>
+                setPinnedImageUrls((prev) =>
+                  prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+                )
+              }
+              defaultAssetQuery={promptInput || lastPromptRef.current}
+              onInjectAsset={handleInjectAsset}
             />
           </div>
         ) : null}
       </div>
 
-      {/* Mobile bottom tabs + bottom sheet (below 768px) */}
+      {/* Mobile bottom tabs + bottom sheet (full-screen for Create chat) */}
       {mobileSheet ? (
         <>
-          <div
-            role="presentation"
-            onClick={() => setMobileSheet(null)}
-            className="md:hidden fixed inset-0 z-40 bg-[var(--overlay)]"
-          />
+          {mobileSheet !== 'create' ? (
+            <div
+              role="presentation"
+              onClick={() => setMobileSheet(null)}
+              className="md:hidden fixed inset-0 z-40 bg-[var(--overlay)]"
+            />
+          ) : null}
           <section
             role="dialog"
             aria-modal="true"
             aria-label={`Studio ${mobileSheet}`}
             data-testid={`mobile-sheet-${mobileSheet}`}
-            className="md:hidden fixed left-0 right-0 bottom-14 z-50 h-[min(72vh,560px)] bg-[var(--surface)] border-t border-[var(--line)] rounded-t-xl shadow-2xl flex flex-col overflow-hidden"
+            className={
+              mobileSheet === 'create'
+                ? 'md:hidden fixed inset-0 z-50 bg-[var(--surface)] flex flex-col overflow-hidden'
+                : 'md:hidden fixed left-0 right-0 bottom-14 z-50 h-[min(72vh,560px)] bg-[var(--surface)] border-t border-[var(--line)] rounded-t-xl shadow-2xl flex flex-col overflow-hidden'
+            }
           >
             {mobileSheet === 'edit' || mobileSheet === 'code' ? (
               <InspectorPanel
@@ -2078,8 +2360,11 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                 selectedNodeId={selectedNodeId}
                 hasErrors={hasParseErrors}
                 cropMode={cropMode}
-                activeTab={mobileSheet === 'code' ? 'code' : 'inspect'}
-                onTabChange={(tab) => setMobileSheet(tab === 'code' ? 'code' : 'edit')}
+                activeTab={rightTab}
+                onTabChange={(tab) => {
+                  setRightTab(tab);
+                  setMobileSheet(tab === 'code' ? 'code' : 'edit');
+                }}
                 onCodeChange={handleCodeChange}
                 onPasteCode={handlePastedCode}
                 onResetPreset={handleResetPreset}
@@ -2093,46 +2378,71 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                 onTweakDuotone={handleTweakDuotone}
                 onNotify={(msg) => showToast(msg)}
                 onCloseMobile={() => setMobileSheet(null)}
+                brandUrl={brandUrlInput}
+                onChangeBrandUrl={setBrandUrlInput}
+                monidEnabled={monidConfig.enabled}
+                isResearching={isResearching}
+                onRunResearch={handleRunResearch}
+                researchBundle={researchBundle}
+                pinnedImageUrls={pinnedImageUrls}
+                onTogglePinImage={(url) =>
+                  setPinnedImageUrls((prev) =>
+                    prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+                  )
+                }
+                defaultAssetQuery={promptInput || lastPromptRef.current}
+                onInjectAsset={handleInjectAsset}
               />
             ) : (
               <>
-                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--line)] shrink-0">
-                  <h2 className="text-sm font-semibold">
-                    {mobileSheet === 'create' ? 'Create' : 'Layers'}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setMobileSheet(null)}
-                    aria-label="Close sheet"
-                    className="p-1.5 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-[var(--line)] shrink-0">
+                  {mobileSheet === 'create' ? (
+                    <button
+                      type="button"
+                      onClick={() => setMobileSheet(null)}
+                      data-testid="mobile-chat-back-to-editor"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--ink)] bg-[var(--wall)] border border-[var(--line)] hover:border-[var(--muted)] cursor-pointer transition-colors"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Editor</span>
+                    </button>
+                  ) : (
+                    <h2 className="text-sm font-semibold">Layers</h2>
+                  )}
+                  {mobileSheet === 'create' ? (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+                      <img src="/favicon.svg" alt="" className="w-5 h-5 object-contain" />
+                      <span>Studio chat</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setMobileSheet(null)}
+                      aria-label="Close sheet"
+                      className="p-1.5 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
                 <div className="flex-1 min-h-0 overflow-hidden">
                   {mobileSheet === 'create' ? (
                     <DirectorSidebar
                       prompt={promptInput}
                       onChangePrompt={setPromptInput}
-                      brandUrl={brandUrlInput}
-                      onChangeBrandUrl={setBrandUrlInput}
                       mode={generationMode}
                       onChangeMode={setGenerationMode}
+                      messages={chatMessages}
+                      attachedImages={attachedImages}
+                      uploadingImage={uploadingChatImage}
+                      onUploadImages={handleUploadChatImages}
+                      onRemoveAttachedImage={handleRemoveAttachedImage}
+                      onUseImageOnCanvas={handleUseImageOnCanvas}
                       isGenerating={isGenerating}
                       isResearching={isResearching}
                       streamedChars={streamedChars}
-                      onGenerate={handleGenerate}
+                      onSend={handleGenerate}
                       onCancelStream={stopAllStreams}
-                      onRunResearch={handleRunResearch}
-                      monidEnabled={monidConfig.enabled}
-                      researchBundle={researchBundle}
-                      pinnedImageUrls={pinnedImageUrls}
-                      onTogglePinImage={(url) =>
-                        setPinnedImageUrls((prev) =>
-                          prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
-                        )
-                      }
-                      onInjectAsset={handleInjectAsset}
                       designControls={designControls}
                       controlsBusy={controlsBusy}
                       onApplyHeadline={handleApplyHeadline}
@@ -2178,7 +2488,14 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               type="button"
               data-testid={`mobile-tab-${id}`}
               aria-pressed={active}
-              onClick={() => setMobileSheet((prev) => (prev === id ? null : id))}
+              onClick={() => {
+                setMobileSheet((prev) => {
+                  const next = prev === id ? null : id;
+                  if (next === 'code') setRightTab('code');
+                  else if (next === 'edit' && rightTab === 'code') setRightTab('inspect');
+                  return next;
+                });
+              }}
               className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors cursor-pointer ${
                 active ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}

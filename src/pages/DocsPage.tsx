@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { EditorialNavbar, type AppRoute } from '../components/EditorialNavbar';
+import { EGAKU_COMPONENTS } from '../engine/library';
+import { EGAKU_PRESETS, PRESET_CATEGORIES } from '../engine/presets';
 
 export interface DocsPageProps {
   onNavigate: (route: AppRoute, anchorId?: string) => void;
@@ -73,12 +75,21 @@ const COMPONENT_DOCS: ComponentDocEntry[] = [
     example: 'bento = BentoPoster(2, 1.8, 1.4, "#11111144", [photoCard, specCard])',
   },
   {
+    name: 'GlassCard',
+    group: 'containers',
+    groupLabel: 'Canvas & Layout',
+    propsSignature: '(blur, opacity, tint, borderOpacity, radius, padding, children)',
+    description:
+      'Frosted acrylic glassmorphism panel with backdrop blur (0–48px), configurable tint, opacity, and crisp 1px specular border.',
+    example: 'glass = GlassCard(22, 0.18, "#FFFFFF", 0.36, 4, "editorial", [title, specs])',
+  },
+  {
     name: 'DisplayType',
     group: 'typography',
     groupLabel: 'Typography',
     propsSignature: '(text, font, size, style, color, blendMode, align)',
     description:
-      'Hero display typography across 6 curated fonts (anton, syne, serif, grotesk, mono, jp) and 5 treatments (solid, hollow, stretched, extrude, italic-serif).',
+      'Hero display typography across 10 fonts (anton, syne, serif, grotesk, mono, jp, bebas, playfair, script, unbounded) and 7 treatments (solid, hollow, stretched, extrude, italic-serif, blur-focus, slant-kinetic).',
     example: 'hero = DisplayType("FORM FOLLOWS GRID", "anton", "giant", "solid", "#111111", "normal", "left")',
   },
   {
@@ -118,12 +129,30 @@ const COMPONENT_DOCS: ComponentDocEntry[] = [
     example: 'top = MetaStrip("KUNSTHALLE BASEL", "EXHIBITION 42", "2026", true, true, "#111111")',
   },
   {
+    name: 'ArcText',
+    group: 'typography',
+    groupLabel: 'Typography',
+    propsSignature: '(text, shape, font, size, color, letterSpacing, rotate)',
+    description:
+      'True SVG textPath curved or circular ring typography (circle, arch-top, arch-bottom) for kinetic posters, vinyl labels, and brand seals.',
+    example: 'seal = ArcText("LIMITED PRESSING · 2026 ·", "circle", "unbounded", "md", "#FFFFFF", "0.14em", -12)',
+  },
+  {
+    name: 'SpecTable',
+    group: 'typography',
+    groupLabel: 'Typography',
+    propsSignature: '(rows, variant, columns, dividerColor, color)',
+    description:
+      'Structured key-value and numbered table for JP magazine infoboxes, vinyl tracklists, streetwear specs, and A24 billing credits (index, specs, credits, tracklist).',
+    example: 'tracks = SpecTable(["A1 | HARBOR FOG | 04:12", "A2 | SODIUM RAIN | 03:48"], "tracklist", 1, "#FFFFFF33", "#FFFFFF")',
+  },
+  {
     name: 'PhotoFrame',
     group: 'media',
     groupLabel: 'Visuals & Media',
     propsSignature: '(src, fit, duotone, clipShape, contrast, overlayText, focalX, focalY, zoom, cutout)',
     description:
-      'Smart image frame accepting URLs, uploaded assets or query:<keywords> resolved through public providers, with 6 SVG duotone filters, 6 clip shapes, focal/zoom controls and on-device background removal (cutout).',
+      'Smart image frame accepting URLs, uploaded assets or query:<keywords> resolved through public providers, with 9 print/optical treatments (incl. dither-mono, chromatic, matte-frame), 6 clip shapes, focal/zoom crops and on-device cutout.',
     example: 'photo = PhotoFrame("query:brutalist concrete", "cover", "crimson-noir", "arch", 1.2, "PLATE 04")',
   },
   {
@@ -145,6 +174,15 @@ const COMPONENT_DOCS: ComponentDocEntry[] = [
     example: 'sun = GeoShape("sunburst", "#D92B2B", "#F3EFE6", 0.95, "multiply")',
   },
   {
+    name: 'AuraMesh',
+    group: 'media',
+    groupLabel: 'Visuals & Media',
+    propsSignature: '(colors, style, intensity, blur)',
+    description:
+      'Ambient multi-orb radial and aurora glow layer (orbs, aurora, radial, spotlight) powering glassmorphism posters and vinyl sleeves.',
+    example: 'mesh = AuraMesh(["#38BDF8", "#A855F7", "#F43F5E"], "aurora", 0.9, 80)',
+  },
+  {
     name: 'BarcodeTag',
     group: 'media',
     groupLabel: 'Visuals & Media',
@@ -159,8 +197,8 @@ const COMPONENT_DOCS: ComponentDocEntry[] = [
     groupLabel: 'Visuals & Media',
     propsSignature: '(text, subtext, shape, bg, color, rotate)',
     description:
-      'Rotated promotional sticker, stamp, pill, or tape callout badge (-45deg to 45deg).',
-    example: 'badge = StickerBadge("25% OFF", "BEFORE 11AM", "starburst", "#D9381E", "#FFFFFF", -10)',
+      'Rotated promotional sticker badge across 6 shapes (starburst, pill, stamp, tape, rating-box, hazard) from -45deg to 45deg.',
+    example: 'badge = StickerBadge("R", "18+ ARCHIVE", "rating-box", "#DC2626", "#FFFFFF", -2)',
   },
   {
     name: 'RoughMark',
@@ -236,7 +274,7 @@ export const DocsPage: React.FC<DocsPageProps> = ({ onNavigate }) => {
     <div className="min-h-screen bg-[var(--wall)] text-[var(--ink)] flex flex-col">
       <EditorialNavbar currentRoute="/docs" onNavigate={onNavigate} />
 
-      <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-16">
+      <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12 sm:pt-28 sm:pb-16 space-y-16">
         {/* Page Header */}
         <section className="border-b border-[var(--line)] pb-10">
           <h1
@@ -272,8 +310,10 @@ export const DocsPage: React.FC<DocsPageProps> = ({ onNavigate }) => {
               </div>
               <ul className="space-y-2.5 text-sm text-[var(--muted)] leading-relaxed">
                 <li>
-                  <code className="text-[var(--ink)]">library.ts</code> registers 19 semantic
-                  components with official <code className="text-[var(--ink)]">defineComponent</code>{' '}
+                  <code className="text-[var(--ink)]">library.ts</code> registers{' '}
+                  {EGAKU_COMPONENTS.length} semantic components, 10 display/editorial fonts, and{' '}
+                  {EGAKU_PRESETS.length} curated presets across {PRESET_CATEGORIES.length}{' '}
+                  categories with official <code className="text-[var(--ink)]">defineComponent</code>{' '}
                   and <code className="text-[var(--ink)]">createLibrary</code>.
                 </li>
                 <li>
@@ -315,7 +355,7 @@ return <EgakuCanvas root={root} />;`}</code>
           </div>
         </section>
 
-        {/* 2. Complete 19-Component OpenUI Lang Reference Table */}
+        {/* 2. Complete OpenUI Lang Component Reference Table */}
         <section className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
@@ -323,7 +363,7 @@ return <EgakuCanvas root={root} />;`}</code>
                 Component reference
               </h2>
               <p className="text-sm text-[var(--muted)] mt-1">
-                Every positional component registered in <code className="text-[var(--ink)]">egakuLibrary</code> with Zod validation.
+                Every positional component registered in <code className="text-[var(--ink)]">egakuLibrary</code> ({EGAKU_COMPONENTS.length} total, 10 fonts, {EGAKU_PRESETS.length} presets) with Zod validation.
               </p>
             </div>
 
@@ -334,11 +374,11 @@ return <EgakuCanvas root={root} />;`}</code>
             >
               {(
                 [
-                  { id: 'all', label: 'All (19)' },
-                  { id: 'containers', label: 'Containers (6)' },
-                  { id: 'typography', label: 'Typography (5)' },
-                  { id: 'media', label: 'Media (5)' },
-                  { id: 'craft', label: 'Craft (3)' },
+                  { id: 'all', label: `All (${COMPONENT_DOCS.length})` },
+                  { id: 'containers', label: `Containers (${COMPONENT_DOCS.filter((c) => c.group === 'containers').length})` },
+                  { id: 'typography', label: `Typography (${COMPONENT_DOCS.filter((c) => c.group === 'typography').length})` },
+                  { id: 'media', label: `Media (${COMPONENT_DOCS.filter((c) => c.group === 'media').length})` },
+                  { id: 'craft', label: `Craft (${COMPONENT_DOCS.filter((c) => c.group === 'craft').length})` },
                 ] as const
               ).map((tab) => {
                 const active = groupFilter === tab.id;
