@@ -93,6 +93,70 @@ html.dark {
   }
 }
 
+/* Hide scrollbars cleanly on compact toolbars */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Seamless flat color input swatch (removes browser nested frame) */
+input[type="color"].egaku-color-input {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+input[type="color"].egaku-color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"].egaku-color-input::-webkit-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+input[type="color"].egaku-color-input::-moz-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+
+/* Sleek modern range slider for Inspector controls */
+input[type="range"].egaku-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  outline: none;
+}
+input[type="range"].egaku-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+input[type="range"].egaku-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+input[type="range"].egaku-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
 /* Neutral gallery stage — no dotted texture; the artwork carries the color. */
 .egaku-dot-matrix {
   background-color: var(--wall);
@@ -271,3 +335,148 @@ html.dark {
 .subtle-wall-dim {
   opacity: 0.94;
 }
+
+/* Experimental pasted-poster canvas wall (hero preview) */
+.egaku-canvas-poster {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  padding: 4px;
+}
+
+.egaku-canvas-tape {
+  position: absolute;
+  top: -7px;
+  width: 40px;
+  height: 13px;
+  background: rgba(247, 244, 234, 0.8);
+  border: 1px solid rgba(12, 12, 14, 0.08);
+  pointer-events: none;
+  z-index: 2;
+}
+
+html.dark .egaku-canvas-tape {
+  background: rgba(228, 228, 231, 0.22);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Smooth living canvas motion — subtle floating drift + entrance, zero shadows */
+@keyframes egaku-poster-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes egaku-float-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(7px, -11px, 0) rotate(1.1deg);
+  }
+  66% {
+    transform: translate3d(-6px, 8px, 0) rotate(-0.9deg);
+  }
+}
+
+@keyframes egaku-float-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  40% {
+    transform: translate3d(-9px, -8px, 0) rotate(-1.3deg);
+  }
+  75% {
+    transform: translate3d(8px, 10px, 0) rotate(1deg);
+  }
+}
+
+@keyframes egaku-float-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(5px, 12px, 0) rotate(1.4deg);
+  }
+}
+
+@keyframes egaku-hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.egaku-poster-motion-wrap {
+  will-change: transform;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.egaku-poster-enter {
+  animation: egaku-poster-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.egaku-drift-a {
+  animation: egaku-float-a 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.egaku-drift-b {
+  animation: egaku-float-b 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.egaku-drift-c {
+  animation: egaku-float-c 13.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.egaku-hero-enter {
+  animation: egaku-hero-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .egaku-poster-motion-wrap {
+    transition: none;
+  }
+  .egaku-poster-enter,
+  .egaku-drift-a,
+  .egaku-drift-b,
+  .egaku-drift-c,
+  .egaku-hero-enter {
+    animation: none;
+    transform: none;
+  }
+}
+
+/* Slightly softer radial fade so pasted posters stay visible around the headline */
+.hero-canvas-fade {
+  background: radial-gradient(
+    ellipse 54% 58% at 50% 50%,
+    color-mix(in srgb, var(--wall) 95%, transparent) 0%,
+    color-mix(in srgb, var(--wall) 88%, transparent) 38%,
+    color-mix(in srgb, var(--wall) 46%, transparent) 64%,
+    color-mix(in srgb, var(--wall) 0%, transparent) 88%
+  );
+}
+
+@media (max-width: 639px) {
+  .hero-canvas-fade {
+    background: radial-gradient(
+      ellipse 88% 54% at 50% 48%,
+      color-mix(in srgb, var(--wall) 95%, transparent) 0%,
+      color-mix(in srgb, var(--wall) 88%, transparent) 48%,
+      color-mix(in srgb, var(--wall) 52%, transparent) 72%,
+      color-mix(in srgb, var(--wall) 0%, transparent) 96%
+    );
+  }
+}
+

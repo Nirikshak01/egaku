@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppRoute } from './components/EditorialNavbar';
 import { DocsPage } from './pages/DocsPage';
+import { GalleryPage } from './pages/GalleryPage';
 import { LandingPage } from './pages/LandingPage';
 import { SelfTestPage } from './pages/SelfTestPage';
 import { StudioPage } from './pages/StudioPage';
@@ -20,6 +21,9 @@ function parseRouteFromLocation(): { route: InternalRoute; presetId: string | nu
   }
   if (path === '/studio') {
     return { route: '/studio', presetId };
+  }
+  if (path === '/gallery') {
+    return { route: '/gallery', presetId: null };
   }
   if (path === '/docs') {
     return { route: '/docs', presetId: null };
@@ -91,14 +95,18 @@ export default function App() {
     );
   }
 
+  if (route === '/gallery') {
+    return (
+      <GalleryPage
+        onNavigate={navigate}
+        onOpenPresetInStudio={handleOpenPresetInStudio}
+      />
+    );
+  }
+
   if (route === '/docs') {
     return <DocsPage onNavigate={navigate} />;
   }
 
-  return (
-    <LandingPage
-      onNavigate={navigate}
-      onOpenPresetInStudio={handleOpenPresetInStudio}
-    />
-  );
+  return <LandingPage onNavigate={navigate} />;
 }
