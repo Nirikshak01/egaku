@@ -68,19 +68,19 @@ const PresetThumbnailInner: React.FC<PresetThumbnailProps> = ({
       ref={hostRef}
       style={fitMode === 'width' ? { aspectRatio: spec.aspectRatioCss } : undefined}
       className={`relative overflow-hidden select-none pointer-events-none ${
-        fitMode === 'contain' ? 'w-full h-full flex items-center justify-center' : 'w-full'
+        fitMode === 'contain' ? 'w-full h-full flex items-center justify-center' : 'block w-full'
       } ${className}`}
     >
       {shouldRender && root ? (
         <EgakuCanvas
           root={root}
           fitMode={fitMode}
-          className={fitMode === 'contain' ? 'w-full h-full' : 'w-full'}
+          className={fitMode === 'contain' ? 'w-full h-full' : 'block w-full'}
         />
       ) : (
         <div
           aria-hidden="true"
-          className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-[var(--wall)]/80 text-[var(--muted)]"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-[var(--wall)]/80 text-[var(--muted)]"
         >
           <span className="w-7 h-0.5 bg-[var(--line)] rounded-full" />
           <span className="text-[10px] font-mono tracking-wider opacity-70">

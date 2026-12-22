@@ -263,11 +263,15 @@ export const AssetSearchPanel: React.FC<AssetSearchPanelProps> = ({
     setSearchNote(null);
     try {
       if (searchMode === 'photos') {
-        const { items, toolsUsed } = await searchPublicVisualAssets(q);
+        const { items, toolsUsed, resolvedQuery } = await searchPublicVisualAssets(q);
         setPhotoResults(items);
         setSearchNote(
           items.length > 0
-            ? `${items.length} photos via ${toolsUsed.join(', ')}`
+            ? `${items.length} photos via ${toolsUsed.join(', ')}${
+                resolvedQuery && resolvedQuery.toLowerCase() !== q.toLowerCase()
+                  ? ` (“${resolvedQuery}”)`
+                  : ''
+              }`
             : 'No matching photos found.'
         );
       } else {

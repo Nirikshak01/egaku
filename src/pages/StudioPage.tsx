@@ -506,13 +506,24 @@ export const StudioPage: React.FC<StudioPageProps> = ({
         availH / formatSpec.height,
         1.0
       );
-      setFitZoomRatio(Math.max(0.15, Number(scale.toFixed(4))));
+      const next = Math.max(0.15, Number(scale.toFixed(4)));
+      setFitZoomRatio((prev) => (prev === next ? prev : next));
     };
 
     recomputeFit();
-    const observer = new ResizeObserver(recomputeFit);
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        recomputeFit();
+      });
+    });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [activeFormat, formatSpec.height, formatSpec.width, leftOpen, rightOpen]);
 
   const effectiveZoom = zoomMode === 'fit' ? fitZoomRatio : manualZoomPercent / 100;
@@ -1341,6 +1352,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           : selectDesignRecipe(cleanPrompt, activeFormat);
 
       let latestProgram = '';
+      setHasParseErrors(false);
+      setParseDiagnostics([]);
+      setUsedLastGood(false);
       const streamUpdate = (program: string, parseResult: ReturnType<typeof parseEgakuProgram>) => {
         latestProgram = program;
         setSourceCode(program);
@@ -1771,7 +1785,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   void usedLastGood;
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[var(--wall)] text-[var(--ink)] overflow-hidden">
+    <div className="fixed inset-0 h-dvh w-full flex flex-col bg-[var(--wall)] text-[var(--ink)] overflow-hidden overscroll-none">
       <TopStudioBar
         activeFormat={activeFormat}
         onSelectFormat={handleSelectFormat}
@@ -2294,7 +2308,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               parseResult={streamParseResult}
               diagnostics={parseDiagnostics}
               selectedNodeId={selectedNodeId}
-              hasErrors={hasParseErrors}
+              hasErrors={hasParseErrors && !isStreamingActive}
               cropMode={cropMode}
               activeTab={rightTab}
               onTabChange={setRightTab}
@@ -2358,7 +2372,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                 parseResult={streamParseResult}
                 diagnostics={parseDiagnostics}
                 selectedNodeId={selectedNodeId}
-                hasErrors={hasParseErrors}
+                hasErrors={hasParseErrors && !isStreamingActive}
                 cropMode={cropMode}
                 activeTab={rightTab}
                 onTabChange={(tab) => {
@@ -2471,7 +2485,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
 
       <nav
         aria-label="Studio mobile tools"
-        className="md:hidden h-14 shrink-0 grid grid-cols-4 border-t border-[var(--line)] bg-[var(--surface)] relative z-40"
+        className="md:hidden min-h-14 shrink-0 grid grid-cols-4 border-t border-[var(--line)] bg-[var(--surface)] relative z-40 pb-[max(env(safe-area-inset-bottom),0.25rem)] pt-1"
       >
         {(
           [

@@ -39,7 +39,7 @@ reticleRing = GeoShape("ring", "#C6FF00", "transparent", 0.92, "normal")
 midRow = EditorialGrid(2, 1, "tight", null, [vertWrap, slantWrap])
 vertWrap = Adjust(vertHead, -8, -4, 1.05, 1.05, 0, 3)
 vertHead = VerticalType("ACID SLASH 01", "bebas", "xl", "#C6FF00", "0.14em", "left")
-slantWrap = Adjust(slantBlock, 4, 24, 1, 1, -34, 4)
+slantWrap = Adjust(slantBlock, 0, 6, 0.96, 0.96, -14, 4)
 slantBlock = DisplayType("KINETIC", "anton", "xl", "slant-kinetic", "#0A0A0C", "normal", "right")
 bottomRow = EditorialGrid(1, 2, "tight", null, [subPunch, bottomSpecs])
 subPunch = DisplayType("NOISE CUT", "unbounded", "lg", "solid", "#0A0A0C", "normal", "left")
@@ -100,5 +100,23 @@ leftNote = EditorialCopy("An architectural survey of translucent glass, frosted 
 glassRight = GlassCard(22, 0.3, "#FFFFFF", 0.5, 3, "editorial", [rightSpecs])
 rightSpecs = SpecTable(["ARTISTS | 14", "ROOMS | 05", "ENTRY | FREE", "OPEN | 10–19H"], "index", 1, "#1613212E", "#161321")
 footStrip = MetaStrip("EXHIBITION CATALOGUE", "SPONSORED BY LAB", "2026", true, false, "#161321")`,
+  },
+  {
+    id: 'fluted-cosmos-glass',
+    title: 'Fluted Glass Flora',
+    category: 'glass',
+    styleTag: 'Glass / Botanical Daylight',
+    format: 'poster-4x5',
+    description: 'Airy powder-blue botanical study of a white cosmos refracted behind fluted ribbed glass, paired with a translucent GlassCard and DM Serif caption.',
+    program: `root = Canvas("poster-4x5", "#C7DAE6", "#0F2233", "#FFFFFF", 0.1, "none", "none", [floraStage])
+floraStage = LayeredStage(floraPhoto, floraOverlay, null)
+floraPhoto = PhotoFrame("/src/assets/images/v22_glass_prism_flower_1797852309526.jpg", "cover", "none", "rect", 1.06, null, 46, 46, 1.02, false, "none", 0, 0.08, "normal")
+floraOverlay = EditorialGrid(1, 3, "tight", null, [topMeta, spacerVoid, botGlass])
+topMeta = MetaStrip("DAYLIGHT STUDY 06", "REFRACTION", "FLUTED GLASS", false, true, "#0F2233")
+spacerVoid = VerticalType("OPTICAL BOTANY", "mono", "sm", "#0F2233AA", "0.24em", "right")
+botGlass = GlassCard(22, 0.28, "#FFFFFF", 0.48, 2, "editorial", [glassRow])
+glassRow = EditorialGrid(2, 1, "tight", null, [floraTitle, floraCopy])
+floraTitle = DisplayType("Still Light", "dmserif", "xl", "italic-serif", "#0F2233", "normal", "left")
+floraCopy = EditorialCopy("Ribbed glass turns direct daylight into soft parallel rhythm.", 1, false, "xs", "#0F2233", false)`,
   },
 ];

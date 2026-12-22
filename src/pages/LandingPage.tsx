@@ -1,211 +1,256 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { EditorialNavbar, type AppRoute } from '../components/EditorialNavbar';
+import { PresetThumbnail } from '../components/PresetThumbnail';
+import { EGAKU_PRESETS } from '../engine/presets';
 
 export interface LandingPageProps {
   onNavigate: (route: AppRoute, anchorId?: string) => void;
 }
 
-const POSTER_BASE = '/posters/';
-
-/** 12 unique posters balanced around the full viewport, filling widescreen gaps while keeping the center hero clear. */
+/** 20 curated posters (19 user-selected + swiss-editorial) filling desktop perimeter symmetrically (6 clean on mobile). */
 const CANVAS_POSTERS: Array<{
   id: string;
-  top?: string;
-  bottom?: string;
-  left?: string;
-  right?: string;
+  posClass: string;
   width: string;
   rotate: number;
   tape?: 'left' | 'center' | 'right';
   drift: 'a' | 'b' | 'c';
   duration: number;
   delay: number;
-  depth: number;
-  visibility?: string;
+  centerX?: 'always' | 'mobile';
 }> = [
-  // Left band (staggered to fill mid-left space cleanly)
+  // Top band (7 on desktop; 3 crisp spaced posters on mobile below fixed navbar)
   {
     id: 'swiss-editorial',
-    top: '9%',
-    left: '1.8%',
-    width: 'clamp(88px, min(11vw, 17.5vh), 178px)',
+    posClass: 'top-[max(74px,9%)] left-[2%] md:left-[1.4%]',
+    width: 'clamp(76px, min(8.9vw, 13.8vh), 134px)',
     rotate: -5,
     tape: 'center',
     drift: 'a',
-    duration: 12.5,
+    duration: 18,
     delay: -1.4,
-    depth: 18,
   },
   {
-    id: 'food-promo-poster',
-    top: '40%',
-    left: '11%',
-    width: 'clamp(84px, min(10.5vw, 16.5vh), 168px)',
-    rotate: 4,
-    tape: 'left',
-    drift: 'b',
-    duration: 14.5,
-    delay: -5.2,
-    depth: 26,
-    visibility: 'hidden sm:block',
-  },
-  {
-    id: 'manga-cinema',
-    bottom: '3.5%',
-    left: '2.2%',
-    width: 'clamp(88px, min(11vw, 17.5vh), 178px)',
-    rotate: -4,
-    tape: 'right',
-    drift: 'c',
-    duration: 13.8,
-    delay: -3.1,
-    depth: 16,
-  },
-
-  // Inner-left (top & bottom)
-  {
-    id: 'youtube-thumbnail',
-    top: '11%',
-    left: '18.5%',
-    width: 'clamp(124px, min(15.2vw, 24vh), 248px)',
+    id: 'podcast-episode-promo',
+    posClass: 'hidden md:block top-[max(82px,10.5%)] left-[13%]',
+    width: 'clamp(112px, min(12.2vw, 18.8vh), 182px)',
     rotate: 3,
     tape: 'right',
     drift: 'b',
-    duration: 15.2,
-    delay: -7.4,
-    depth: 22,
-    visibility: 'hidden md:block',
-  },
-  {
-    id: 'anime-arch-cover',
-    bottom: '6.5%',
-    left: '23%',
-    width: 'clamp(86px, min(10.6vw, 16.8vh), 170px)',
-    rotate: 5,
-    tape: 'center',
-    drift: 'a',
-    duration: 13.2,
-    delay: -4.8,
-    depth: 24,
-    visibility: 'hidden md:block',
-  },
-
-  // Top-center (below nav box, above hero) & Bottom-center (below hero)
-  {
-    id: 'minimalist-logo-sheet',
-    top: '9.5%',
-    left: '44.5%',
-    width: 'clamp(78px, min(9.8vw, 14.2vh), 152px)',
-    rotate: -3,
-    tape: 'center',
-    drift: 'c',
-    duration: 16,
-    delay: -2.2,
-    depth: 14,
-    visibility: 'hidden sm:block',
+    duration: 21,
+    delay: -6.2,
   },
   {
     id: 'grid-car-editorial',
-    bottom: '3%',
-    left: '44.5%',
-    width: 'clamp(80px, min(10vw, 14.8vh), 156px)',
-    rotate: -4,
-    tape: 'right',
-    drift: 'a',
-    duration: 14.2,
-    delay: -6.1,
-    depth: 15,
-    visibility: 'hidden sm:block',
+    posClass: 'top-[max(80px,9.5%)] left-1/2 md:left-[28.5%]',
+    width: 'clamp(70px, min(7.9vw, 12.6vh), 118px)',
+    rotate: -3,
+    tape: 'center',
+    drift: 'c',
+    duration: 20,
+    delay: -2.6,
+    centerX: 'mobile',
   },
-
-  // Inner-right (top & bottom)
   {
-    id: 'hardware-mixed-media',
-    top: '10.5%',
-    right: '19.5%',
-    width: 'clamp(86px, min(10.6vw, 16.8vh), 170px)',
+    id: 'botanical-circuit',
+    posClass: 'hidden md:block top-[max(74px,9%)] left-1/2',
+    width: 'clamp(76px, min(8.4vw, 12.6vh), 124px)',
+    rotate: 2,
+    tape: 'center',
+    drift: 'a',
+    duration: 22,
+    delay: -4.1,
+    centerX: 'always',
+  },
+  {
+    id: 'anime-arch-cover',
+    posClass: 'hidden md:block top-[max(80px,9.5%)] right-[28.5%]',
+    width: 'clamp(74px, min(8.1vw, 12.8vh), 120px)',
+    rotate: 4,
+    tape: 'left',
+    drift: 'b',
+    duration: 19,
+    delay: -5.8,
+  },
+  {
+    id: 'midnight-coupe',
+    posClass: 'hidden md:block top-[max(82px,10.5%)] right-[13%]',
+    width: 'clamp(112px, min(12.2vw, 18.8vh), 182px)',
+    rotate: -3,
+    tape: 'center',
+    drift: 'c',
+    duration: 21,
+    delay: -7.5,
+  },
+  {
+    id: 'ronin-fragments',
+    posClass: 'top-[max(74px,9%)] right-[2%] md:right-[1.4%]',
+    width: 'clamp(76px, min(8.9vw, 13.8vh), 134px)',
     rotate: 5,
     tape: 'left',
-    drift: 'c',
-    duration: 14.8,
-    delay: -8.3,
-    depth: 20,
-    visibility: 'hidden md:block',
-  },
-  {
-    id: 'anime-neon-split',
-    bottom: '6.5%',
-    right: '21.5%',
-    width: 'clamp(86px, min(10.6vw, 16.8vh), 170px)',
-    rotate: -5,
-    tape: 'center',
-    drift: 'b',
-    duration: 12.8,
-    delay: -3.7,
-    depth: 25,
-    visibility: 'hidden md:block',
+    drift: 'a',
+    duration: 18.5,
+    delay: -3.2,
   },
 
-  // Right band (staggered to fill mid-right space cleanly)
+  // Mid band (6 flanking hero — 3 left, 3 right — filling empty side gaps cleanly)
   {
-    id: 'anime-bento-zine',
-    top: '9%',
-    right: '2%',
-    width: 'clamp(88px, min(11vw, 17.5vh), 178px)',
-    rotate: 6,
+    id: 'red-sandstone',
+    posClass: 'hidden sm:block top-[37.5%] left-[1.4%]',
+    width: 'clamp(78px, min(8.5vw, 13.6vh), 128px)',
+    rotate: 4,
     tape: 'left',
     drift: 'b',
-    duration: 13.5,
-    delay: -5.9,
-    depth: 17,
+    duration: 20.5,
+    delay: -5.1,
+  },
+  {
+    id: 'food-promo-poster',
+    posClass: 'hidden lg:block top-[34%] left-[11.2%]',
+    width: 'clamp(78px, min(8.2vw, 13vh), 122px)',
+    rotate: -4,
+    tape: 'center',
+    drift: 'c',
+    duration: 22.5,
+    delay: -3.4,
+  },
+  {
+    id: 'riso-red-cobalt-zine',
+    posClass: 'hidden lg:block top-[50%] left-[20.4%]',
+    width: 'clamp(72px, min(7.6vw, 12.2vh), 114px)',
+    rotate: -5,
+    tape: 'right',
+    drift: 'a',
+    duration: 21,
+    delay: -6.8,
+  },
+  {
+    id: 'chromatic-aura-10',
+    posClass: 'hidden lg:block top-[50%] right-[20.4%]',
+    width: 'clamp(72px, min(7.6vw, 12.2vh), 114px)',
+    rotate: 5,
+    tape: 'left',
+    drift: 'b',
+    duration: 21.5,
+    delay: -2.9,
+  },
+  {
+    id: 'archive-lookbook-26',
+    posClass: 'hidden lg:block top-[34%] right-[11.2%]',
+    width: 'clamp(78px, min(8.2vw, 13vh), 122px)',
+    rotate: 4,
+    tape: 'center',
+    drift: 'a',
+    duration: 22,
+    delay: -8.1,
+  },
+  {
+    id: 'monolith-form',
+    posClass: 'hidden sm:block top-[37.5%] right-[1.4%]',
+    width: 'clamp(78px, min(8.5vw, 13.6vh), 128px)',
+    rotate: -4,
+    tape: 'right',
+    drift: 'c',
+    duration: 20,
+    delay: -2.1,
+  },
+
+  // Bottom band (7 on desktop; 3 crisp spaced posters on mobile)
+  {
+    id: 'anime-neon-split',
+    posClass: 'bottom-[2.2%] left-[2%] md:left-[1.4%]',
+    width: 'clamp(76px, min(8.9vw, 13.8vh), 134px)',
+    rotate: -4,
+    tape: 'right',
+    drift: 'c',
+    duration: 19.5,
+    delay: -3.1,
+  },
+  {
+    id: 'rangefinder-field-note',
+    posClass: 'hidden sm:block bottom-[3%] left-[13%]',
+    width: 'clamp(76px, min(8.5vw, 13.2vh), 128px)',
+    rotate: 4,
+    tape: 'center',
+    drift: 'a',
+    duration: 18.5,
+    delay: -4.8,
+  },
+  {
+    id: 'hangar-sunset-94',
+    posClass: 'hidden md:block bottom-[2.2%] left-[28.5%]',
+    width: 'clamp(64px, min(7vw, 11vh), 104px)',
+    rotate: -3,
+    tape: 'left',
+    drift: 'b',
+    duration: 20,
+    delay: -7.2,
+  },
+  {
+    id: 'design-moves',
+    posClass: 'bottom-[2.4%] left-1/2',
+    width: 'clamp(70px, min(7.6vw, 11.4vh), 112px)',
+    rotate: -2,
+    tape: 'center',
+    drift: 'a',
+    duration: 19.5,
+    delay: -6.1,
+    centerX: 'always',
+  },
+  {
+    id: 'acid-botanical-rave',
+    posClass: 'hidden md:block bottom-[2.4%] right-[28.5%]',
+    width: 'clamp(74px, min(8.1vw, 12.6vh), 120px)',
+    rotate: 3,
+    tape: 'right',
+    drift: 'c',
+    duration: 20.5,
+    delay: -1.9,
   },
   {
     id: 'text-behind-subject',
-    top: '40%',
-    right: '10.5%',
-    width: 'clamp(84px, min(10.5vw, 16.5vh), 168px)',
+    posClass: 'hidden sm:block bottom-[3%] right-[13%]',
+    width: 'clamp(76px, min(8.5vw, 13.2vh), 128px)',
     rotate: -4,
     tape: 'center',
-    drift: 'a',
-    duration: 15.6,
-    delay: -2.6,
-    depth: 27,
-    visibility: 'hidden sm:block',
+    drift: 'b',
+    duration: 18.5,
+    delay: -3.7,
   },
   {
     id: 'manifesto-story-type',
-    bottom: '3.5%',
-    right: '2%',
-    width: 'clamp(88px, min(11vw, 17.5vh), 178px)',
-    rotate: 5,
+    posClass: 'bottom-[2.2%] right-[2%] md:right-[1.4%]',
+    width: 'clamp(66px, min(7.3vw, 11.4vh), 112px)',
+    rotate: 4,
     tape: 'left',
-    drift: 'c',
-    duration: 14.1,
+    drift: 'a',
+    duration: 19.5,
     delay: -9.0,
-    depth: 19,
   },
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
-  const stageRef = useRef<HTMLDivElement | null>(null);
-
-  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
-    const stage = stageRef.current;
-    if (!stage || e.pointerType !== 'mouse') return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    stage.style.setProperty('--px', nx.toFixed(4));
-    stage.style.setProperty('--py', ny.toFixed(4));
+  const curatedPosters = useMemo(() => {
+    const presetMap = new Map(EGAKU_PRESETS.map((preset) => [preset.id, preset]));
+    return CANVAS_POSTERS.map((slot) => {
+      const preset = presetMap.get(slot.id);
+      return preset ? { ...slot, preset } : null;
+    }).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   }, []);
 
-  const handlePointerLeave = useCallback(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    stage.style.setProperty('--px', '0');
-    stage.style.setProperty('--py', '0');
-  }, []);
+  const handleOpenPreset = (presetId: string) => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.pathname = '/studio';
+      url.searchParams.set('preset', presetId);
+      url.hash = '';
+      window.history.pushState({}, '', url.toString());
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return;
+    }
+    onNavigate('/studio');
+  };
 
   return (
     <div className="h-dvh overflow-hidden bg-[var(--wall)] text-[var(--ink)] flex flex-col">
@@ -214,74 +259,67 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       <main className="flex-1 min-h-0 flex">
         <section
           aria-label="egaku overview"
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
           className="relative flex-1 min-h-0 overflow-hidden bg-[var(--wall)] flex items-center justify-center"
         >
           <div
-            ref={stageRef}
             aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-0 overflow-hidden"
-            style={{ ['--px' as string]: '0', ['--py' as string]: '0' }}
+            className="select-none absolute inset-0 overflow-hidden pointer-events-none"
           >
-            {CANVAS_POSTERS.map((poster, idx) => (
+            {curatedPosters.map((poster, idx) => (
               <div
                 key={poster.id}
-                className={`egaku-poster-motion-wrap absolute ${poster.visibility ?? ''}`}
-                style={{
-                  top: poster.top,
-                  bottom: poster.bottom,
-                  left: poster.left,
-                  right: poster.right,
-                  width: poster.width,
-                  transform: `translate3d(calc(var(--px, 0) * ${poster.depth}px), calc(var(--py, 0) * ${poster.depth}px), 0)`,
-                }}
+                className={`absolute ${poster.posClass} hover:z-[5] ${
+                  poster.centerX === 'always'
+                    ? '-translate-x-1/2'
+                    : poster.centerX === 'mobile'
+                      ? '-translate-x-1/2 md:translate-x-0'
+                      : ''
+                }`}
+                style={{ width: poster.width }}
               >
                 <div
-                  className="egaku-poster-enter"
-                  style={{ animationDelay: `${idx * 45}ms` }}
+                  className={`egaku-poster-enter egaku-drift-${poster.drift}`}
+                  style={{
+                    animationDelay: `${idx * 35}ms, ${poster.delay}s`,
+                    animationDuration: `0.62s, ${poster.duration}s`,
+                  }}
                 >
-                  <div
-                    className={`egaku-drift-${poster.drift}`}
-                    style={{
-                      animationDuration: `${poster.duration}s`,
-                      animationDelay: `${poster.delay}s`,
-                    }}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => handleOpenPreset(poster.preset.id)}
+                    className="egaku-canvas-poster pointer-events-auto relative block w-full text-left cursor-pointer"
+                    style={{ ['--poster-rot' as string]: `${poster.rotate}deg` }}
                   >
-                    <div
-                      className="egaku-canvas-poster relative"
-                      style={{ transform: `rotate(${poster.rotate}deg)` }}
-                    >
-                      {poster.tape ? (
-                        <span
-                          className="egaku-canvas-tape"
-                          style={{
-                            left:
-                              poster.tape === 'left'
-                                ? '10px'
-                                : poster.tape === 'right'
-                                  ? 'auto'
-                                  : '50%',
-                            right: poster.tape === 'right' ? '10px' : 'auto',
-                            transform:
-                              poster.tape === 'left'
-                                ? 'rotate(-14deg)'
-                                : poster.tape === 'right'
-                                  ? 'rotate(14deg)'
-                                  : 'translateX(-50%) rotate(-2deg)',
-                          }}
-                        />
-                      ) : null}
-                      <img
-                        src={`${POSTER_BASE}${poster.id}.webp`}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className="w-full h-auto block"
+                    {poster.tape ? (
+                      <span
+                        className="egaku-canvas-tape"
+                        style={{
+                          left:
+                            poster.tape === 'left'
+                              ? '10px'
+                              : poster.tape === 'right'
+                                ? 'auto'
+                                : '50%',
+                          right: poster.tape === 'right' ? '10px' : 'auto',
+                          transform:
+                            poster.tape === 'left'
+                              ? 'rotate(-14deg)'
+                              : poster.tape === 'right'
+                                ? 'rotate(14deg)'
+                                : 'translateX(-50%) rotate(-2deg)',
+                        }}
+                      />
+                    ) : null}
+                    <div className="w-full overflow-hidden bg-white">
+                      <PresetThumbnail
+                        preset={poster.preset}
+                        eager
+                        fitMode="width"
+                        className="w-full"
                       />
                     </div>
-                  </div>
+                  </button>
                 </div>
               </div>
             ))}

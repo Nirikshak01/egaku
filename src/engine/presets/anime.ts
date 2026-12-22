@@ -115,7 +115,7 @@ footMeta = MetaStrip("MANGA PRINT EDITION", "INK: K+R DUOTONE", "ISSUE 42", true
 bannerGrid = EditorialGrid(2, 1, "none", "#C6FF00", [artZone, rightZone])
 artZone = SplitPanels(3, "vertical", 1.2, "https://w.wallhaven.cc/full/42/wallhaven-42kkgm.jpg", "mono-contrast", -5, [])
 rightZone = EditorialGrid(3, 1, "tight", null, [acidBar, mainText, jpTag])
-acidBar = Adjust(limeRule, -30, 0, 0.14, 1, 0, 1)
+acidBar = Adjust(limeRule, 0, 0, 0.24, 1, 0, 1)
 limeRule = GeoShape("checker", "#C6FF00", "#C6FF00", 1, "normal")
 mainText = EditorialGrid(1, 2, "tight", null, [bannerTitle, codeTag])
 bannerTitle = DisplayType("SHIBUYA ACID", "unbounded", "lg", "solid", "#FFFFFF", "normal", "left")
@@ -142,8 +142,8 @@ reticleWrap = Adjust(reticleCircle, 28, -2, 0.42, 0.42, 0, 4)
 reticleCircle = GeoShape("ring", "#B8FF00", "transparent", 0.95, "normal")
 midHud = EditorialGrid(2, 1, "tight", null, [vertWrap, slantWrap])
 vertWrap = Adjust(vertCode, -10, -4, 1.05, 1.05, 0, 3)
-vertCode = VerticalType("NDENE // 04", "anton", "xl", "#B8FF00", "0.14em", "left")
-slantWrap = Adjust(bladeTitle, 4, 26, 1, 1, -34, 4)
+vertCode = VerticalType("NEON // 04", "anton", "xl", "#B8FF00", "0.14em", "left")
+slantWrap = Adjust(bladeTitle, 2, 6, 0.96, 0.96, -14, 4)
 bladeTitle = DisplayType("SPINNING BLADES", "anton", "xl", "slant-kinetic", "#0A0A0B", "normal", "right")
 botHud = SpecTable(["SYS | BLADE-04", "CUT | -34 DEG", "INK | #0A0A0B / #B8FF00"], "specs", 3, "#0A0A0B44", "#0A0A0B")`,
   },
@@ -167,5 +167,203 @@ specStrip = EditorialGrid(1, 2, "tight", "#00F0FF", [sideSpec, signBarcode])
 sideSpec = SpecTable(["VOLT | 1200V", "GRID | 3-COL", "HUE | #00F0FF", "KEY | #FF0055"], "specs", 1, "#FFFFFF26", "#FFFFFF")
 signBarcode = BarcodeTag("TYO-2099-NEON", "WHVN.CC/13VMO3", "#00F0FF", "vertical")
 footTitle = DisplayType("CYBER DISTRICT 2099", "unbounded", "lg", "solid", "#FFFFFF", "normal", "center")`,
+  },
+  {
+    id: 'crimson-handler',
+    title: 'Crimson Handler',
+    category: 'anime',
+    styleTag: 'Anime / Brutalist',
+    format: 'poster-2x3',
+    description: 'Deep crimson brutalist anime poster with heavy halftone texture, giant Anton headline, vertical Japanese kanji, and contract barcode.',
+    program: `root = Canvas("poster-2x3", "#B1060F", "#F2E9DC", "#0B0B0B", 0.28, "subtle", "none", [stage, crops, tex])
+stage = LayeredStage(heroImg, frontCol, null)
+heroImg = PhotoFrame("/src/assets/images/a01_crimson_handler_1797848272449.jpg", "cover", "crimson-noir", "rect", 1.18, null, 50, 42, 1.04, false, "top", 0.55, 0.34, "normal")
+frontCol = EditorialGrid(1, 3, "tight", null, [topMeta, headRow, footBlock])
+topMeta = MetaStrip("CONTRACT NO. 04", "CRIMSON HANDLER", "TERMS FINAL", false, true, "#F2E9DC")
+headRow = EditorialGrid(2, 1, "tight", null, [obeyWord, jpCol])
+obeyWord = DisplayType("OBEY", "anton", "giant", "solid", "#F2E9DC", "normal", "left")
+jpCol = VerticalType("支配", "jp", "xl", "#0B0B0B", "0.24em", "right")
+footBlock = EditorialGrid(2, 1, "tight", null, [contractNote, codeTag])
+contractNote = EditorialCopy("Contract No. 04 — terms are final. Issued under seal.", 1, false, "xs", "#F2E9DC", true)
+codeTag = BarcodeTag("CH-04-FINAL", "SEAL // 04", "#F2E9DC", "horizontal")
+crops = CropMarks("corners", "#F2E9DC")
+tex = TextureOverlay("halftone-dots", 0.14, "#0B0B0B", "multiply")`,
+  },
+  {
+    id: 'twin-impact',
+    title: 'Twin Impact',
+    category: 'anime',
+    styleTag: 'Anime / Shonen Split',
+    format: 'poster-4x5',
+    description: 'High-contrast diagonal split shonen key art with chromatic finish, slanted kinetic Anton headline, Japanese kanji, and scanline overlay.',
+    program: `root = Canvas("poster-4x5", "#0A0A14", "#FFFFFF", "#FF5A1F", 0.16, "none", "editorial", [topMeta, splitArt, typeRow, footMark, tex])
+topMeta = MetaStrip("ROUND FINAL", "NO RETREAT", "KEY ART 02", true, true, "#FFFFFF")
+splitArt = SplitPanels(2, "vertical", 1.2, "/src/assets/images/a02_twin_impact_1797848269159.jpg", "chromatic", -6, [])
+typeRow = EditorialGrid(2, 1, "tight", null, [limitHead, jpSub])
+limitHead = DisplayType("LIMIT BREAK", "anton", "xl", "slant-kinetic", "#FF5A1F", "normal", "left")
+jpSub = DisplayType("限界突破", "jp", "lg", "solid", "#FFFFFF", "normal", "right")
+footMark = EditorialGrid(2, 1, "tight", null, [roundCopy, slashLine])
+roundCopy = EditorialCopy("ROUND FINAL / NO RETREAT // DUAL IMPACT STUDY", 1, false, "xs", "#FFFFFF", true)
+slashLine = RoughMark("underline", "#FF5A1F", 3.2)
+tex = TextureOverlay("scanlines", 0.12, "#FFFFFF", "overlay")`,
+  },
+  {
+    id: 'unit-zeroseven-dossier',
+    title: 'Unit Zero-Seven Dossier',
+    category: 'anime',
+    styleTag: 'Anime / Mecha 9:16',
+    format: 'story-9x16',
+    description: 'Vertical tactical mecha dossier pairing full-body rain-soaked key art with blueprint crop marks, Japanese vertical callout, spec table, and scanlines.',
+    program: `root = Canvas("story-9x16", "#0C1116", "#E8EEF2", "#FF7A00", 0.14, "none", "editorial", [topStrip, unitStage, specBlock, footRow, crops, tex])
+topStrip = MetaStrip("TACTICAL DOSSIER", "UNIT 07", "ARMED", true, true, "#E8EEF2")
+unitStage = LayeredStage(mechImg, sideOverlay, null)
+mechImg = PhotoFrame("/src/assets/images/a03_unit_zeroseven_1797848270334.jpg", "cover", "none", "rect", 1.12, null, 50, 48, 1.18, false, "bottom", 0.7, 0.3, "normal")
+sideOverlay = EditorialGrid(2, 1, "tight", null, [jpSpine, unitTitle])
+jpSpine = VerticalType("機体番号 零七・戦術記録", "jp", "md", "#FF7A00", "0.2em", "left")
+unitTitle = DisplayType("UNIT 07", "bebas", "giant", "solid", "#E8EEF2", "normal", "right")
+specBlock = SpecTable(["HEIGHT | 14.2M", "STATUS | ARMED", "FRAME | MK-VII WHITE", "ZONE | TOKYO ALLEY"], "specs", 2, "#E8EEF233", "#E8EEF2")
+footRow = BarcodeTag("U07-142M-TYO", "HEIGHT 14.2M // STATUS: ARMED", "#FF7A00", "horizontal")
+crops = CropMarks("blueprint", "#E8EEF2")
+tex = TextureOverlay("scanlines", 0.14, "#E8EEF2", "soft-light")`,
+  },
+  {
+    id: 'sleeping-tide',
+    title: 'Sleeping Tide',
+    category: 'anime',
+    styleTag: 'Anime / Pastel Dream',
+    format: 'poster-4x5',
+    description: 'Airy pastel anime portrait framed by floating ArcText, a frosted bottom-third GlassCard with script title, and soft dust grain.',
+    program: `root = Canvas("poster-4x5", "#BFD9F5", "#22304F", "#FFB7D5", 0.14, "none", "none", [tideStage, tex])
+tideStage = LayeredStage(tidePhoto, ringLayer, glassOverlay)
+tidePhoto = PhotoFrame("/src/assets/images/a04_sleeping_tide_1797848268524.jpg", "cover", "none", "rect", 1.04, null, 50, 38, 1.02, false, "bottom", 0.24, 0.12, "normal")
+ringLayer = Adjust(tideArc, 28, -28, 0.76, 0.76, -12, 2)
+tideArc = ArcText("QUIET WATER · VOL. 01 · 夢の中 · ", "circle", "grotesk", "sm", "#22304F", "0.14em", 0)
+glassOverlay = GlassCard(18, 0.62, "#FFFFFF", 0.55, 2, "editorial", [cardRow])
+cardRow = EditorialGrid(2, 1, "tight", null, [dreamCopy, dreamBadge])
+dreamCopy = EditorialGrid(1, 3, "none", null, [dreamHead, dreamSub, dreamJp])
+dreamHead = DisplayType("dreaming", "script", "xl", "solid", "#22304F", "normal", "left")
+dreamSub = EditorialCopy("vol. 01 — somewhere quiet", 1, false, "xs", "#22304F", false)
+dreamJp = DisplayType("夢の中", "jp", "md", "solid", "#22304F", "normal", "left")
+dreamBadge = StickerBadge("VOL. 01", "DREAMCORE", "pill", "#FFB7D5", "#22304F", -4)
+tex = TextureOverlay("dust", 0.12, "#FFFFFF", "screen")`,
+  },
+  {
+    id: 'ronin-fragments',
+    title: 'Ronin Fragments',
+    category: 'anime',
+    styleTag: 'Anime / B&W Zine',
+    format: 'poster-2x3',
+    description: 'High-contrast black-and-white five-panel manga collage overlaid with photocopy texture, crimson ECHO title, vertical kanji, and hand-drawn mark.',
+    program: `root = Canvas("poster-2x3", "#F1EEE7", "#111111", "#D7261E", 0.36, "subtle", "none", [zineStage, crops, tex])
+zineStage = LayeredStage(mangaPlate, zineFront, null)
+mangaPlate = PhotoFrame("/src/assets/images/a05_ronin_fragments_1797848275907.jpg", "cover", "dither-mono", "rect", 1.18, null, 50, 50, 1.02, false, "bottom", 0.62, 0.2, "normal")
+zineFront = EditorialGrid(1, 2, "tight", null, [topBand, botBand])
+topBand = EditorialGrid(2, 1, "tight", null, [issueMeta, jpEdge])
+issueMeta = MetaStrip("ISSUE 05", "RONIN ZINE", "", false, false, "#D7261E")
+jpEdge = VerticalType("残響", "jp", "xl", "#D7261E", "0.22em", "right")
+botBand = EditorialGrid(2, 1, "tight", null, [echoWrap, markWrap])
+echoWrap = EditorialGrid(1, 2, "none", null, [echoTitle, echoSub])
+echoTitle = DisplayType("ECHO", "anton", "giant", "solid", "#D7261E", "normal", "left")
+echoSub = EditorialCopy("Issue 05 / the road remembers", 1, false, "xs", "#F1EEE7", true)
+markWrap = RoughMark("cross", "#D7261E", 3.5)
+crops = CropMarks("corners", "#111111")
+tex = TextureOverlay("photocopy", 0.22, "#111111", "multiply")`,
+  },
+  {
+    id: 'voltage-kid',
+    title: 'Voltage Kid',
+    category: 'anime',
+    styleTag: 'Anime / Acid Violet',
+    format: 'poster-4x5',
+    description: 'Deep violet shonen poster blending electric lime lightning artwork with giant Unbounded type, Japanese kanji, sticker badge, and halftone texture.',
+    program: `root = Canvas("poster-4x5", "#1B0B3B", "#FFFFFF", "#C6FF00", 0.16, "none", "none", [voltStage, tex])
+voltStage = LayeredStage(surgeBack, fighterPlate, voltFront)
+surgeBack = Adjust(surgeWord, 0, -24, 1.04, 1.04, 0, 1)
+surgeWord = DisplayType("SURGE", "unbounded", "giant", "solid", "#C6FF00", "normal", "center")
+fighterPlate = PhotoFrame("/src/assets/images/a06_voltage_kid_1797848341526.jpg", "cover", "chromatic", "rect", 1.14, null, 50, 44, 1.04, false, "bottom", 0.68, 0.28, "lighten")
+voltFront = EditorialGrid(2, 1, "tight", null, [chStack, voltBadge])
+chStack = EditorialGrid(1, 2, "none", null, [chKanji, chCopy])
+chKanji = DisplayType("覚醒", "jp", "lg", "solid", "#C6FF00", "normal", "left")
+chCopy = EditorialCopy("Chapter 12: Overload", 1, false, "sm", "#FFFFFF", true)
+voltBadge = StickerBadge("CH. 12", "OVERLOAD", "starburst", "#C6FF00", "#1B0B3B", -8)
+tex = TextureOverlay("halftone-dots", 0.12, "#C6FF00", "screen")`,
+  },
+  {
+    id: 'crimson-gaze-manga',
+    title: 'Crimson Gaze',
+    category: 'anime',
+    styleTag: 'Manga / Crimson Ink',
+    format: 'poster-2x3',
+    description: 'Razor-sharp manga close-up with crimson-noir ink contrast, Dela Gothic One title, vertical kanji spine, viewfinder CrosshairHUD, and photocopy grain.',
+    program: `root = Canvas("poster-2x3", "#09090B", "#F5F2EB", "#DC1E28", 0.22, "none", "none", [gazeStage, hud, tex])
+gazeStage = LayeredStage(eyePhoto, frontOverlay, null)
+eyePhoto = PhotoFrame("/src/assets/images/v22_crimson_manga_eye_1797851884006.jpg", "cover", "none", "rect", 1.24, null, 50, 42, 1.04, false, "bottom", 0.72, 0.34, "normal")
+frontOverlay = EditorialGrid(1, 3, "tight", null, [topBar, midSpacer, botBlock])
+topBar = MetaStrip("CH. 04 // INK STUDY", "赤眼", "EDITION 26", false, true, "#F5F2EB")
+midSpacer = VerticalType("紅蓮の視線", "jp", "xl", "#DC1E28", "0.24em", "right")
+botBlock = EditorialGrid(1, 2, "tight", null, [heroTitle, marqueeBar])
+heroTitle = DisplayType("BLOOD INK", "dela", "giant", "solid", "#F5F2EB", "normal", "left")
+marqueeBar = MarqueeBand("ORIGINAL MANGA PRESS", "oswald", "#DC1E28", "#F5F2EB", "✦", 0, "sm")
+hud = CrosshairHUD("viewfinder", "#F5F2EB88", "FRAME 004", "ISO 3200", 2)
+tex = TextureOverlay("photocopy", 0.16, "#09090B", "multiply")`,
+  },
+  {
+    id: 'midnight-rooftop-blade',
+    title: 'Rooftop Blade',
+    category: 'anime',
+    styleTag: 'Anime / Rain Noir',
+    format: 'poster-4x5',
+    description: 'Rain-soaked Tokyo rooftop swordswoman silhouette framed by Oswald condensed typography, crimson rim glow, and tactical crosshair overlay.',
+    program: `root = Canvas("poster-4x5", "#0B0F14", "#F4F4F5", "#E11D48", 0.18, "none", "none", [roofStage, hud, tex])
+roofStage = LayeredStage(roofPhoto, roofType, null)
+roofPhoto = PhotoFrame("/src/assets/images/v22_rooftop_katana_1797851884618.jpg", "cover", "none", "rect", 1.12, null, 50, 56, 1.02, false, "top", 0.56, 0.32, "normal")
+roofType = EditorialGrid(1, 3, "tight", null, [topRow, titleStack, botMeta])
+topRow = MetaStrip("SHINJUKU ROOFTOP", "23:48 JST", "夜刃", false, false, "#E11D48")
+titleStack = EditorialGrid(1, 2, "none", null, [mainHead, subLine])
+mainHead = DisplayType("SILENT EDGE", "oswald", "giant", "solid", "#F4F4F5", "normal", "left")
+subLine = DisplayType("Rain never washes away the blade.", "dmserif", "md", "italic-serif", "#E4E4E7", "normal", "left")
+botMeta = MetaStrip("ORIGINAL ANIME KEY VISUAL", "REEL 02", "2026", true, false, "#CBD5E1")
+hud = CrosshairHUD("crosshair", "#E11D4866", "LOCK // 01", "TOKYO", 1.5)
+tex = TextureOverlay("dust", 0.14, "#F4F4F5", "screen")`,
+  },
+  {
+    id: 'signal-idol-hud',
+    title: 'Signal Idol 09',
+    category: 'anime',
+    styleTag: 'Anime / Cyber HUD',
+    format: 'poster-4x5',
+    description: 'Sleek futuristic studio portrait framed by cyan-silver CrosshairHUD brackets, Bricolage Grotesque headline, and tilted hazard tape strip.',
+    program: `root = Canvas("poster-4x5", "#0A0E12", "#ECFEFF", "#22D3EE", 0.14, "none", "none", [cyberStage, hud, tex])
+cyberStage = LayeredStage(idolPhoto, cyberOverlay, null)
+idolPhoto = PhotoFrame("/src/assets/images/v22_cyber_idol_hud_1797851886740.jpg", "cover", "none", "rect", 1.1, null, 50, 34, 1.04, false, "bottom", 0.72, 0.28, "normal")
+cyberOverlay = EditorialGrid(1, 3, "tight", null, [topStrip, tapeRow, bottomCopy])
+topStrip = MetaStrip("FREQ 109.4 MHZ", "UNIT 09", "SIGNAL", false, true, "#22D3EE")
+tapeRow = Adjust(tapeTag, -28, 12, 0.56, 1, -9, 3)
+tapeTag = TapeStrip("hazard", "#22D3EE", -8, "sm", "ON AIR")
+bottomCopy = EditorialGrid(2, 1, "tight", null, [nameWrap, specMini])
+nameWrap = EditorialGrid(1, 2, "none", null, [idolHead, idolSub])
+idolHead = DisplayType("KIRA // 09", "bricolage", "xl", "solid", "#ECFEFF", "normal", "left")
+idolSub = EditorialCopy("Late-night synthetic broadcast from Sector 4.", 1, false, "xs", "#BAE6FD", true)
+specMini = SpecTable(["BPM | 128", "CH | 09", "SYNC | OK"], "specs", 1, "#22D3EE44", "#ECFEFF")
+hud = CrosshairHUD("box", "#22D3EE88", "CAM-09", "4K 60FPS", 2)
+tex = TextureOverlay("halftone-dots", 0.1, "#22D3EE", "screen")`,
+  },
+  {
+    id: 'hangar-sunset-94',
+    title: 'Hangar Sunset 94',
+    category: 'anime',
+    styleTag: 'Anime / Retro 90s Story',
+    format: 'story-9x16',
+    description: 'Nostalgic 1990s cel-shaded pilot overlooking an amber sunset sky, topped with bold Dela Gothic One display type and warm film dust.',
+    program: `root = Canvas("story-9x16", "#161B2E", "#FFF7ED", "#F97316", 0.24, "none", "none", [pilotStage, tex])
+pilotStage = LayeredStage(pilotPhoto, pilotOverlay, null)
+pilotPhoto = PhotoFrame("/src/assets/images/v22_retro_pilot_1797851934797.jpg", "cover", "none", "rect", 1.08, null, 50, 56, 1.02, false, "top", 0.58, 0.24, "normal")
+pilotOverlay = EditorialGrid(1, 3, "tight", null, [topMeta, skyTitle, footRow])
+topMeta = MetaStrip("OVA ARCHIVE 1994", "FLIGHT 07", "35MM CEL", false, true, "#FDBA74")
+skyTitle = EditorialGrid(1, 2, "none", null, [ovaHead, ovaSub])
+ovaHead = DisplayType("LAST SORTIE", "dela", "xl", "solid", "#FFF7ED", "normal", "center")
+ovaSub = DisplayType("Golden hour at the old airfield", "dmserif", "md", "italic-serif", "#FED7AA", "normal", "center")
+footRow = MarqueeBand("90S ANIMATION RETROSPECTIVE", "oswald", "#F97316", "#161B2E", "★", -2, "sm")
+tex = TextureOverlay("dust", 0.2, "#FFF7ED", "screen")`,
   },
 ];

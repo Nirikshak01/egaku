@@ -89,7 +89,7 @@ const COMPONENT_DOCS: ComponentDocEntry[] = [
     groupLabel: 'Typography',
     propsSignature: '(text, font, size, style, color, blendMode, align)',
     description:
-      'Hero display typography across 10 fonts (anton, syne, serif, grotesk, mono, jp, bebas, playfair, script, unbounded) and 7 treatments (solid, hollow, stretched, extrude, italic-serif, blur-focus, slant-kinetic).',
+      'Hero display typography across 14 fonts (anton, syne, serif, grotesk, mono, jp, bebas, playfair, script, unbounded, dela, oswald, dmserif, bricolage) and 7 treatments (solid, hollow, stretched, extrude, italic-serif, blur-focus, slant-kinetic).',
     example: 'hero = DisplayType("FORM FOLLOWS GRID", "anton", "giant", "solid", "#111111", "normal", "left")',
   },
   {
@@ -363,7 +363,7 @@ return <EgakuCanvas root={root} />;`}</code>
                 Component reference
               </h2>
               <p className="text-sm text-[var(--muted)] mt-1">
-                Every positional component registered in <code className="text-[var(--ink)]">egakuLibrary</code> ({EGAKU_COMPONENTS.length} total, 10 fonts, {EGAKU_PRESETS.length} presets) with Zod validation.
+                Every positional component registered in <code className="text-[var(--ink)]">egakuLibrary</code> ({EGAKU_COMPONENTS.length} total, 14 fonts, {EGAKU_PRESETS.length} presets) with Zod validation.
               </p>
             </div>
 

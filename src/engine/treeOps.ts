@@ -444,6 +444,11 @@ export const ADDABLE_COMPONENTS = [
   'StickerBadge',
   'RoughMark',
   'CropMarks',
+  'TextureOverlay',
+  'TapeStrip',
+  'CrosshairHUD',
+  'MarqueeBand',
+  'PolaroidCard',
   'LogoLockup',
   'EditorialGrid',
   'SplitPanels',
@@ -580,6 +585,50 @@ export function createDefaultBlock(
       return mk('newCrops', 'CropMarks', {
         style: 'corners',
         color: ink,
+      });
+    case 'TextureOverlay':
+      return mk('newTexture', 'TextureOverlay', {
+        kind: 'paper-fold',
+        opacity: 0.35,
+        color: ink,
+        blendMode: 'multiply',
+      });
+    case 'TapeStrip':
+      return mk('newTape', 'TapeStrip', {
+        style: 'masking',
+        color: '#E9DFC4',
+        rotate: -6,
+        width: 'md',
+        label: '',
+      });
+    case 'CrosshairHUD':
+      return mk('newHud', 'CrosshairHUD', {
+        variant: 'viewfinder',
+        color: accent,
+        label: 'REC 01',
+        sublabel: '24 FPS',
+        strokeWidth: 2,
+      });
+    case 'MarqueeBand':
+      return mk('newMarquee', 'MarqueeBand', {
+        text: 'EGAKU STUDIO',
+        font: 'oswald',
+        bg: accent,
+        color: bg,
+        separator: ' ✦ ',
+        rotate: 0,
+        size: 'md',
+      });
+    case 'PolaroidCard':
+      return mk('newPolaroid', 'PolaroidCard', {
+        src: localPhoto,
+        caption: 'memory 01',
+        subcaption: '2026',
+        frameColor: '#FAF8F4',
+        inkColor: '#1A1A1A',
+        rotate: -3,
+        duotone: 'none',
+        aspect: 'square',
       });
     case 'LogoLockup':
       return mk('newLogo', 'LogoLockup', {

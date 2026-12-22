@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ElementNode } from '@openuidev/lang-core';
 import {
   ChevronDown,
@@ -49,6 +49,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
     id: string;
     position: 'before' | 'after';
   } | null>(null);
+  const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const tree = useMemo(() => buildLayerTree(root), [root]);
   const flat = useMemo(() => flattenLayerTree(tree), [tree]);
@@ -57,6 +58,34 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
     for (const n of flat) map.set(n.id, n);
     return map;
   }, [flat]);
+
+  // Auto-expand collapsed ancestors & scroll selected row into view when selected from canvas.
+  useEffect(() => {
+    if (!selectedNodeId || !byId.has(selectedNodeId)) return;
+    const ancestors: string[] = [];
+    let curr = byId.get(selectedNodeId);
+    while (curr?.parentId) {
+      ancestors.push(curr.parentId);
+      curr = byId.get(curr.parentId);
+    }
+    if (ancestors.length > 0) {
+      setCollapsed((prev) => {
+        let changed = false;
+        const next = new Set(prev);
+        for (const a of ancestors) {
+          if (next.has(a)) {
+            next.delete(a);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+    const raf = window.requestAnimationFrame(() => {
+      rowRefs.current.get(selectedNodeId)?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [selectedNodeId, byId]);
 
   const isCollapsed = (id: string) => collapsed.has(id);
   const toggleCollapse = (id: string) => {
@@ -185,6 +214,10 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
             return (
               <div
                 key={node.id}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(node.id, el);
+                  else rowRefs.current.delete(node.id);
+                }}
                 draggable={!isRoot && !disabled}
                 onDragStart={(e) => {
                   setDragId(node.id);
@@ -263,6 +296,19 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
                     <span className="text-[11.5px] font-medium text-[var(--ink)] truncate">
                       {label}
                     </span>
+                    {node.slot ? (
+                      <span
+                        className={`text-[9px] px-1 py-px shrink-0 ${
+                          node.slot === 'front'
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            : node.slot === 'subject'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'bg-[var(--wall-strong)] text-[var(--muted)]'
+                        }`}
+                      >
+                        {node.slot === 'front' ? 'Front' : node.slot === 'subject' ? 'Subject' : 'Back'}
+                      </span>
+                    ) : null}
                     {node.hasAdjust ? (
                       <span className="text-[9px] px-1 py-px bg-[var(--accent)]/10 text-[var(--accent)] shrink-0">
                         Adj
@@ -330,7 +376,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
       </div>
 
       <div className="px-3 py-2 border-t border-[var(--line)] text-[10px] text-[var(--muted)] shrink-0">
-        Drag rows to reorder siblings · click to select
+        Click again or Alt+click overlaps to cycle layers · drag rows to reorder
       </div>
     </div>
   );

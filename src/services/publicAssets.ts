@@ -137,6 +137,15 @@ export function isSafeImageUrl(url: string): boolean {
   }
 }
 
+const LOW_QUALITY_TITLE_RE =
+  /\b(minecraft|roblox|gmod|garry'?s?\s*mod|screenshot|diagram|chart|map\s+of|logo|flag\s+of|coat\s+of\s+arms|herbarium|watermark)\b/i;
+
+function isRelevantAssetItem(title: string | undefined, url: string): boolean {
+  if (/\.svg(\?|$)/i.test(url)) return false;
+  if (title && LOW_QUALITY_TITLE_RE.test(title)) return false;
+  return true;
+}
+
 export async function searchOpenverseImages(
   query: string,
   limit = 8
@@ -168,6 +177,7 @@ export async function searchOpenverseImages(
     for (let idx = 0; idx < results.length; idx++) {
       const item = results[idx];
       if (typeof item.url !== 'string' || !isSafeImageUrl(item.url)) continue;
+      if (!isRelevantAssetItem(item.title, item.url)) continue;
       if (seenUrls.has(item.url)) continue;
       seenUrls.add(item.url);
       items.push({
@@ -237,6 +247,8 @@ export async function searchWikimediaImages(
       if (info.mime && !/^image\/(jpeg|jpg|png|webp)$/i.test(info.mime)) continue;
       const chosen = info.thumburl || info.url;
       if (!chosen || !isSafeImageUrl(chosen)) continue;
+      const cleanTitle = (page.title ?? clean).replace(/^File:/i, '');
+      if (!isRelevantAssetItem(cleanTitle, chosen)) continue;
       const meta = info.extmetadata ?? {};
       const stripHtml = (html: string | undefined) =>
         html ? html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() : '';
@@ -247,7 +259,7 @@ export async function searchWikimediaImages(
         id: `wm-${page.pageid ?? items.length}`,
         url: chosen,
         thumbnailUrl: info.thumburl && isSafeImageUrl(info.thumburl) ? info.thumburl : chosen,
-        title: (page.title ?? clean).replace(/^File:/i, ''),
+        title: cleanTitle,
         source: 'wikimedia',
         attribution:
           attributionParts.length > 0
@@ -412,6 +424,9 @@ export function isIllustrationQuery(query: string): boolean {
 const QUERY_STOP_WORDS =
   /\b(make|create|design|generate|build|a|an|the|for|of|with|and|in|on|to|using|please|poster|banner|thumbnail|flyer|cover|social|media|post|style|featuring|about|that|this|include|bold|modern|minimal|clean|high|resolution)\b/gi;
 
+const QUERY_MOOD_WORDS =
+  /\b(moody|cinematic|dramatic|aesthetic|atmospheric|background|backdrop|wallpaper|editorial|ultra|detailed|hyper|realistic|photorealistic|photography|photo|image|picture|lighting|shot|closeup|close-up|black|white|dark|bright|light|soft|harsh|deep|raw|sharp|blurry|cool|crazy|vibe|vibes|look|textured|texture|frame|plate|minimalist|studio|professional|quality|4k|8k|hd)\b/gi;
+
 /** Turn long art-direction prompts into a concise image-search query. */
 export function derivePublicSearchQuery(rawQuery: string): string {
   const clean = rawQuery.replace(/["'`]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -426,6 +441,67 @@ export function derivePublicSearchQuery(rawQuery: string): string {
     .join(' ');
   if (keyword) return keyword;
   return clean.split(' ').filter(Boolean).slice(0, 6).join(' ');
+}
+
+/**
+ * Compress verbose AI-generated queries (e.g. "moody shadow silhouette portrait cinematic black background")
+ * into 1–3 high-signal concrete keywords that stock & wallpaper APIs actually match.
+ */
+export function compactImageSearchQuery(rawQuery: string): string {
+  const base = derivePublicSearchQuery(rawQuery);
+  if (!base) return '';
+  const coreTokens = base
+    .replace(QUERY_MOOD_WORDS, ' ')
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter((t) => t.length > 1);
+  const chosen = coreTokens.length > 0 ? coreTokens : base.split(' ').filter(Boolean);
+  return chosen.slice(0, 2).join(' ');
+}
+
+/**
+ * Build progressively broader keyword candidates (max 3) so empty AND-search
+ * results retry with tighter nouns instead of failing or grabbing junk.
+ */
+export function buildSearchQueryCandidates(rawQuery: string): string[] {
+  const out: string[] = [];
+  const push = (val: string) => {
+    const t = val.replace(/\s+/g, ' ').trim();
+    if (!t) return;
+    if (!out.some((existing) => existing.toLowerCase() === t.toLowerCase())) {
+      out.push(t);
+    }
+  };
+  const base = derivePublicSearchQuery(rawQuery);
+  const coreTokens = base
+    .replace(QUERY_MOOD_WORDS, ' ')
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter((t) => t.length > 1);
+
+  if (coreTokens.length >= 2) {
+    push(coreTokens.slice(0, 2).join(' '));
+    push(coreTokens[coreTokens.length - 1]);
+    push(coreTokens[0]);
+  } else if (coreTokens.length === 1) {
+    push(coreTokens[0]);
+  }
+  push(base.split(' ').slice(0, 2).join(' '));
+  return out.slice(0, 3);
+}
+
+/** Infer Wallhaven SFW category bitmask (General/Anime/People). */
+export function inferWallhavenCategories(
+  query: string,
+  preferredSource?: ImageSourcePreference
+): string {
+  if (isIllustrationQuery(query)) return '010';
+  if (preferredSource === 'wallhaven') return '111';
+  return '101';
 }
 
 export type ImageOrientation = 'portrait' | 'landscape' | 'square';
@@ -463,39 +539,49 @@ export interface PublicVisualSearchOptions {
 export async function searchPublicVisualAssets(
   query: string,
   options: PublicVisualSearchOptions = {}
-): Promise<{ items: PublicAssetItem[]; toolsUsed: string[] }> {
+): Promise<{ items: PublicAssetItem[]; toolsUsed: string[]; resolvedQuery?: string }> {
   const rawQuery = query.trim();
   if (!rawQuery) return { items: [], toolsUsed: [] };
 
   const settings = options.settings ?? loadPublicAssetSettings();
-  const clean = derivePublicSearchQuery(rawQuery);
+  const baseQuery = derivePublicSearchQuery(rawQuery);
+  const candidates = buildSearchQueryCandidates(rawQuery);
+  const compactQuery = candidates[0] || baseQuery;
   const preferIllustration = isIllustrationQuery(rawQuery);
   const orientation: ImageOrientation = options.orientation ?? 'portrait';
-  const wallhavenCategories = preferIllustration
-    ? '010'
-    : options.preferredSource === 'wallhaven'
-    ? '110'
-    : '100';
+  const wallhavenCategories = inferWallhavenCategories(rawQuery, options.preferredSource);
+
+  const searchWallhavenSmart = async (): Promise<PublicAssetItem[]> => {
+    if (!settings.wallhavenEnabled) return [];
+    const primary = await searchWallhavenImages(compactQuery, {
+      orientation,
+      categories: wallhavenCategories,
+    }).catch(() => [] as PublicAssetItem[]);
+    if (primary.length > 0) return primary;
+    const broader = candidates.find(
+      (c) => c.toLowerCase() !== compactQuery.toLowerCase()
+    );
+    if (!broader) return [];
+    return searchWallhavenImages(broader, {
+      orientation,
+      categories: wallhavenCategories,
+    }).catch(() => [] as PublicAssetItem[]);
+  };
 
   const [wallhaven, unsplash, openverse, wikimedia] = await Promise.all([
-    settings.wallhavenEnabled
-      ? searchWallhavenImages(clean, {
-          orientation,
-          categories: wallhavenCategories,
-        }).catch(() => [] as PublicAssetItem[])
-      : Promise.resolve([] as PublicAssetItem[]),
+    searchWallhavenSmart(),
     settings.unsplashEnabled && settings.unsplashAccessKey.trim()
-      ? searchUnsplashImages(clean, {
+      ? searchUnsplashImages(compactQuery, {
           orientation,
           perPage: 12,
           accessKey: settings.unsplashAccessKey,
         }).catch(() => [] as PublicAssetItem[])
       : Promise.resolve([] as PublicAssetItem[]),
     settings.openverseEnabled
-      ? searchOpenverseImages(clean, 8).catch(() => [] as PublicAssetItem[])
+      ? searchOpenverseImages(compactQuery, 8).catch(() => [] as PublicAssetItem[])
       : Promise.resolve([] as PublicAssetItem[]),
     settings.wikimediaEnabled
-      ? searchWikimediaImages(clean, 8).catch(() => [] as PublicAssetItem[])
+      ? searchWikimediaImages(compactQuery, 8).catch(() => [] as PublicAssetItem[])
       : Promise.resolve([] as PublicAssetItem[]),
   ]);
 
@@ -537,7 +623,8 @@ export async function searchPublicVisualAssets(
       ]
     : defaultOrder;
 
-  return mergeSources(ordered.map((key) => byKey[key]));
+  const mergedResult = mergeSources(ordered.map((key) => byKey[key]));
+  return { ...mergedResult, resolvedQuery: compactQuery };
 }
 
 /**

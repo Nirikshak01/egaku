@@ -158,6 +158,138 @@ function editableTextProp(node: ElementNode): string | null {
   return null;
 }
 
+const CONTAINER_NODE_TYPES = new Set([
+  'Canvas',
+  'Adjust',
+  'EditorialGrid',
+  'BentoPoster',
+  'SplitPanels',
+  'LayeredStage',
+  'GlassCard',
+  'AuraMesh',
+]);
+
+// Full-bleed non-interactive overlays sit above content at high z-index (17–20)
+// and span 100% of the artboard. Skipping them in direct canvas hit-testing stops
+// them from hijacking clicks meant for headlines, photos, badges, and logos;
+// users can still select/edit them anytime from the Layers panel.
+const DECOR_OVERLAY_NODE_TYPES = new Set([
+  'CropMarks',
+  'TextureOverlay',
+  'CrosshairHUD',
+]);
+
+interface HitCandidate {
+  id: string;
+  el: HTMLElement;
+  typeName: string;
+  isContainer: boolean;
+  slotRank: number;
+  zIndex: number;
+  area: number;
+  domOrder: number;
+}
+
+function getEffectiveZIndex(el: HTMLElement): number {
+  let curr: HTMLElement | null = el;
+  let best = 0;
+  let depth = 0;
+  while (curr && depth < 6) {
+    if (curr.getAttribute('data-testid') === 'egaku-canvas-artboard') break;
+    const rawZ = curr.style.zIndex;
+    if (rawZ && rawZ !== 'auto') {
+      const n = Number(rawZ);
+      if (Number.isFinite(n)) best = Math.max(best, n);
+    }
+    curr = curr.parentElement;
+    depth++;
+  }
+  return best;
+}
+
+function getLayerSlotRank(el: HTMLElement): number {
+  const slotEl = el.closest('[data-layer-slot]') as HTMLElement | null;
+  if (!slotEl) return 0;
+  const slot = slotEl.getAttribute('data-layer-slot');
+  if (slot === 'front') return 3;
+  if (slot === 'subject') return 2;
+  if (slot === 'back') return 1;
+  return 0;
+}
+
+/**
+ * Geometric hit-tester across all rendered artboard layers.
+ * Works regardless of CSS pointer-events: none or mix-blend-mode so every
+ * overlapping text, Japanese spine, badge, and photo inside LayeredStage is selectable.
+ */
+function hitTestNodesAtPoint(
+  artboard: HTMLElement,
+  clientX: number,
+  clientY: number
+): HitCandidate[] {
+  const elements = artboard.querySelectorAll<HTMLElement>('[data-node-id]');
+  const hits: HitCandidate[] = [];
+  const seenIds = new Set<string>();
+  const pad = 2;
+
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i];
+    const id = el.getAttribute('data-node-id') ?? '';
+    const typeName = el.getAttribute('data-node-type') ?? '';
+    if (
+      !id ||
+      id === 'root' ||
+      typeName === 'Canvas' ||
+      typeName === 'Adjust' ||
+      DECOR_OVERLAY_NODE_TYPES.has(typeName)
+    ) {
+      continue;
+    }
+    if (seenIds.has(id)) continue;
+
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    if (
+      clientX < r.left - pad ||
+      clientX > r.right + pad ||
+      clientY < r.top - pad ||
+      clientY > r.bottom + pad
+    ) {
+      continue;
+    }
+
+    seenIds.add(id);
+    hits.push({
+      id,
+      el,
+      typeName,
+      isContainer: CONTAINER_NODE_TYPES.has(typeName),
+      slotRank: getLayerSlotRank(el),
+      zIndex: getEffectiveZIndex(el),
+      area: r.width * r.height,
+      domOrder: i,
+    });
+  }
+
+  hits.sort((a, b) => {
+    // 1. Prefer real content/leaf nodes over full-stage containers
+    if (a.isContainer !== b.isContainer) return a.isContainer ? 1 : -1;
+    // 2. Respect LayeredStage depth: front (3) > subject (2) > back (1) > default (0)
+    if (a.slotRank !== b.slotRank) return b.slotRank - a.slotRank;
+    // 3. Respect explicit Adjust / CSS z-index
+    if (a.zIndex !== b.zIndex) return b.zIndex - a.zIndex;
+    // 4. Smaller overlapping element (e.g. badge/spine/headline over photo) wins
+    const maxArea = Math.max(a.area, b.area, 1);
+    if (Math.min(a.area, b.area) / maxArea < 0.78) {
+      return a.area - b.area;
+    }
+    // 5. Later DOM paint order sits visually on top
+    return b.domOrder - a.domOrder;
+  });
+
+  return hits;
+}
+
 export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) => {
   const {
     wrapperRef,
@@ -182,6 +314,8 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
   const [editingText, setEditingText] = useState<EditingTextState | null>(null);
   const editingTextRef = useRef<EditingTextState | null>(null);
   const [liveFocal, setLiveFocal] = useState<{ x: number; y: number } | null>(null);
+  const lastClickRef = useRef<{ x: number; y: number; index: number; idsKey: string } | null>(null);
+  const cycleOnReleaseRef = useRef<{ nextId: string; pointerId: number } | null>(null);
 
   const getArtboard = useCallback((): HTMLElement | null => {
     return (
@@ -266,10 +400,17 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
     };
     schedule();
     let ro: ResizeObserver | null = null;
+    let roRaf = 0;
     const artboard = getArtboard();
     const selectedEl = selectedNodeId && selectedNodeId !== 'root' ? getNodeEl(selectedNodeId) : null;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => measureSelection());
+      ro = new ResizeObserver(() => {
+        if (roRaf) window.cancelAnimationFrame(roRaf);
+        roRaf = window.requestAnimationFrame(() => {
+          roRaf = 0;
+          measureSelection();
+        });
+      });
       if (artboard) ro.observe(artboard);
       if (selectedEl) ro.observe(selectedEl);
     }
@@ -282,6 +423,7 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
     return () => {
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
+      if (roRaf) window.cancelAnimationFrame(roRaf);
       ro?.disconnect();
       if (typeof document !== 'undefined' && 'fonts' in document) {
         document.fonts.removeEventListener?.('loadingdone', onFonts);
@@ -498,20 +640,61 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
       const artboard = getArtboard();
       if (!artboard || !artboard.contains(target)) return;
 
-      const nodeEl = target.closest('[data-node-id]') as HTMLElement | null;
-      if (!nodeEl || !artboard.contains(nodeEl)) {
+      const hits = hitTestNodesAtPoint(artboard, e.clientX, e.clientY);
+      if (hits.length === 0) {
+        lastClickRef.current = null;
+        cycleOnReleaseRef.current = null;
         p.onSelect(null);
         return;
       }
-      let id = nodeEl.getAttribute('data-node-id') ?? '';
-      if (!id || id === 'root' || nodeEl.getAttribute('data-node-type') === 'Canvas') {
-        p.onSelect(null);
-        return;
+
+      const idsKey = hits.map((h) => h.id).join('|');
+      const prevClick = lastClickRef.current;
+      const sameSpot =
+        Boolean(prevClick) &&
+        prevClick!.idsKey === idsKey &&
+        Math.hypot(e.clientX - prevClick!.x, e.clientY - prevClick!.y) <= 6;
+
+      let chosen = hits[0];
+      cycleOnReleaseRef.current = null;
+
+      if (e.altKey && hits.length > 1) {
+        // Alt+Click jumps straight to the next overlapping layer underneath.
+        const currentIdx = p.selectedNodeId
+          ? hits.findIndex((h) => h.id === p.selectedNodeId)
+          : 0;
+        const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % hits.length : 1;
+        chosen = hits[nextIdx];
+        lastClickRef.current = { x: e.clientX, y: e.clientY, index: nextIdx, idsKey };
+      } else if (
+        sameSpot &&
+        hits.length > 1 &&
+        p.selectedNodeId &&
+        hits.some((h) => h.id === p.selectedNodeId)
+      ) {
+        // Repeated click on the same overlapping spot cycles down on release (only if not dragged).
+        const currentIdx = hits.findIndex((h) => h.id === p.selectedNodeId);
+        const nextIdx = (currentIdx + 1) % hits.length;
+        chosen = hits[currentIdx];
+        cycleOnReleaseRef.current = { nextId: hits[nextIdx].id, pointerId: e.pointerId };
+        lastClickRef.current = { x: e.clientX, y: e.clientY, index: currentIdx, idsKey };
+      } else if (
+        p.selectedNodeId &&
+        p.cropMode &&
+        hits.some((h) => h.id === p.selectedNodeId && h.typeName === 'PhotoFrame')
+      ) {
+        chosen = hits.find((h) => h.id === p.selectedNodeId)!;
+        lastClickRef.current = {
+          x: e.clientX,
+          y: e.clientY,
+          index: hits.indexOf(chosen),
+          idsKey,
+        };
+      } else {
+        lastClickRef.current = { x: e.clientX, y: e.clientY, index: 0, idsKey };
       }
-      if (nodeEl.getAttribute('data-node-type') === 'Adjust') {
-        const childEl = nodeEl.querySelector('[data-node-id]');
-        if (childEl) id = childEl.getAttribute('data-node-id') ?? id;
-      }
+
+      const id = chosen.id;
       e.preventDefault();
       e.stopPropagation();
       p.onSelect(id);
@@ -534,13 +717,14 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
       if (isEditorUi(target)) return;
       const artboard = getArtboard();
       if (!artboard || !p.root || !artboard.contains(target)) return;
-      const nodeEl = target.closest('[data-node-id]') as HTMLElement | null;
-      if (!nodeEl) return;
-      let id = nodeEl.getAttribute('data-node-id') ?? '';
-      if (nodeEl.getAttribute('data-node-type') === 'Adjust') {
-        const childEl = nodeEl.querySelector('[data-node-id]');
-        if (childEl) id = childEl.getAttribute('data-node-id') ?? id;
-      }
+      const hits = hitTestNodesAtPoint(artboard, e.clientX, e.clientY);
+      const editableHit = hits.find((h) => {
+        const n = findNodeById(p.root!, h.id);
+        return n ? Boolean(editableTextProp(n)) : false;
+      });
+      if (!editableHit) return;
+      const id = editableHit.id;
+      const nodeEl = editableHit.el;
       const node = findNodeById(p.root, id);
       if (!node) return;
       const propKey = editableTextProp(node);
@@ -709,7 +893,13 @@ export const CanvasEditorOverlay: React.FC<CanvasEditorOverlayProps> = (props) =
     const onPointerUp = (e: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag || e.pointerId !== drag.pointerId) return;
+      const cycle = cycleOnReleaseRef.current;
+      cycleOnReleaseRef.current = null;
+      const wasMoved = drag.moved;
       finishDrag(true);
+      if (!wasMoved && cycle && cycle.pointerId === e.pointerId) {
+        propsRef.current.onSelect(cycle.nextId);
+      }
     };
 
     const onPointerCancel = (e: PointerEvent) => {

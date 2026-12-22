@@ -205,6 +205,7 @@ export interface LayerNode {
   parentId: string | null;
   hidden: boolean;
   hasAdjust: boolean;
+  slot?: 'back' | 'subject' | 'front';
   children: LayerNode[];
   preview: string;
   isStructural: boolean;
@@ -225,15 +226,21 @@ export function previewTextForNode(node: ElementNode): string {
     const val = props[key];
     if (typeof val === 'string' && val.trim()) {
       const clean = val.trim().replace(/\s+/g, ' ');
-      return clean.length > 26 ? `${clean.slice(0, 26)}…` : clean;
+      return clean.length > 34 ? `${clean.slice(0, 34)}…` : clean;
     }
   }
   if (Array.isArray(props.rows) && props.rows.length > 0) {
     const first = String(props.rows[0] ?? '').trim();
-    return first.length > 26 ? `${first.slice(0, 26)}…` : first;
+    return first.length > 34 ? `${first.slice(0, 34)}…` : first;
   }
   return '';
 }
+
+const LAYERED_STAGE_SLOTS: Record<string, 'back' | 'subject' | 'front'> = {
+  backLayer: 'back',
+  subjectLayer: 'subject',
+  frontLayer: 'front',
+};
 
 export function buildLayerTree(root: ElementNode | null): LayerNode[] {
   if (!root) return [];
@@ -243,25 +250,28 @@ export function buildLayerTree(root: ElementNode | null): LayerNode[] {
     depth: number,
     parentId: string | null,
     inheritedHidden: boolean,
-    adjustWrapper: ElementNode | null
+    adjustWrapper: ElementNode | null,
+    slot?: 'back' | 'subject' | 'front'
   ): LayerNode[] => {
     // Transparent Adjust wrapper: surface its child at the same level.
     if (node.typeName === 'Adjust' && isElementNode(node.props?.child)) {
       const child = node.props.child;
       const hiddenHere = node.props.hidden === true || inheritedHidden;
-      return visit(child, depth, parentId, hiddenHere, node);
+      return visit(child, depth, parentId, hiddenHere, node, slot);
     }
 
     const id = getNodeId(node) ?? '';
     const hiddenHere = inheritedHidden;
     const childNodes: LayerNode[] = [];
-    for (const val of Object.values(node.props ?? {})) {
+    const isStage = node.typeName === 'LayeredStage';
+    for (const [key, val] of Object.entries(node.props ?? {})) {
+      const childSlot = isStage ? LAYERED_STAGE_SLOTS[key] : undefined;
       if (isElementNode(val)) {
-        childNodes.push(...visit(val, depth + 1, id, hiddenHere, null));
+        childNodes.push(...visit(val, depth + 1, id, hiddenHere, null, childSlot));
       } else if (Array.isArray(val)) {
         for (const item of val) {
           if (isElementNode(item)) {
-            childNodes.push(...visit(item, depth + 1, id, hiddenHere, null));
+            childNodes.push(...visit(item, depth + 1, id, hiddenHere, null, childSlot));
           }
         }
       }
@@ -274,6 +284,7 @@ export function buildLayerTree(root: ElementNode | null): LayerNode[] {
       parentId,
       hidden: hiddenHere,
       hasAdjust: Boolean(adjustWrapper),
+      slot,
       children: childNodes,
       preview: previewTextForNode(node),
       isStructural: STRUCTURAL_TYPES.has(node.typeName),

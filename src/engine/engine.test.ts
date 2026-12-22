@@ -31,9 +31,9 @@ import {
 } from './programTransforms';
 import { FORMAT_SPECS } from './types';
 
-test('library registers all 23 semantic graphic components with Canvas root and Adjust', () => {
-  assert.equal(EGAKU_COMPONENTS.length, 23);
-  assert.equal(Object.keys(egakuLibrary.components).length, 23);
+test('library registers all 28 semantic graphic components with Canvas root and Adjust', () => {
+  assert.equal(EGAKU_COMPONENTS.length, 28);
+  assert.equal(Object.keys(egakuLibrary.components).length, 28);
   assert.equal(egakuLibrary.root, 'Canvas');
 
   const jsonSchema = egakuLibrary.toJSONSchema();
@@ -46,6 +46,11 @@ test('library registers all 23 semantic graphic components with Canvas root and 
   assert.ok(jsonSchema.$defs.AuraMesh, 'Missing $defs entry for AuraMesh');
   assert.ok(jsonSchema.$defs.SpecTable, 'Missing $defs entry for SpecTable');
   assert.ok(jsonSchema.$defs.ArcText, 'Missing $defs entry for ArcText');
+  assert.ok(jsonSchema.$defs.TextureOverlay, 'Missing $defs entry for TextureOverlay');
+  assert.ok(jsonSchema.$defs.TapeStrip, 'Missing $defs entry for TapeStrip');
+  assert.ok(jsonSchema.$defs.CrosshairHUD, 'Missing $defs entry for CrosshairHUD');
+  assert.ok(jsonSchema.$defs.MarqueeBand, 'Missing $defs entry for MarqueeBand');
+  assert.ok(jsonSchema.$defs.PolaroidCard, 'Missing $defs entry for PolaroidCard');
 });
 
 test('FORMAT_SPECS defines exact Phase 1 logical pixel stage dimensions', () => {
@@ -88,8 +93,8 @@ test('library.prompt() generates complete OpenUI Lang system prompt', () => {
   assert.ok(prompt.includes('LogoLockup('));
 });
 
-test('all 64 presets parse cleanly with zero errors and round-trip identically via parse(serialize(parse(code)))', () => {
-  assert.equal(EGAKU_PRESETS.length, 64);
+test('all 106 presets parse cleanly with zero errors and round-trip identically via parse(serialize(parse(code)))', () => {
+  assert.equal(EGAKU_PRESETS.length, 106);
   const categories = new Set(EGAKU_PRESETS.map((p) => p.category));
   const formats = new Set(EGAKU_PRESETS.map((p) => p.format));
   assert.equal(categories.size, 10, `expected all 10 categories, got: ${[...categories].join(', ')}`);
@@ -304,4 +309,56 @@ arc = ArcText("EGAKU v2.7 · STUDIO ·", "circle", "unbounded", "md", "#F4F6FA",
   assert.equal(getDuotoneFilterCss('matte-frame'), undefined);
   assert.equal(getDuotoneFilterCss('dither-mono'), 'url(#egaku-duotone-dither-mono)');
   assert.equal(getDuotoneFilterCss('chromatic'), 'url(#egaku-duotone-chromatic)');
+});
+
+test('Phase 3 PhotoFrame scrim/vignette/blendMode and TextureOverlay kinds parse and round-trip cleanly', () => {
+  const prog = `root = Canvas("poster-2x3", "#0C0C0E", "#F5F2EB", "#E11D48", 0.2, "none", "editorial", [plate, fold, grunge, dust, dots, scan, copy, riso])
+plate = PhotoFrame("https://example.com/poster.jpg", "cover", "crimson-noir", "rect", 1.2, "CAP", 50, 40, 1.1, false, "duotone-fade", 0.72, 0.45, "multiply")
+fold = TextureOverlay("paper-fold", 0.35, "#111111", "multiply")
+grunge = TextureOverlay("grunge", 0.22, "#000000", "overlay")
+dust = TextureOverlay("dust", 0.4, "#F5F2EB", "screen")
+dots = TextureOverlay("halftone-dots", 0.18, "#E11D48", "multiply")
+scan = TextureOverlay("scanlines", 0.16, "#000000", "soft-light")
+copy = TextureOverlay("photocopy", 0.2, "#111111", "darken")
+riso = TextureOverlay("riso-speckle", 0.28, "#1B3BFF", "lighten")`;
+
+  const detailed = parseEgakuWithDiagnostics(prog);
+  assert.equal(detailed.diagnostics.length, 0, JSON.stringify(detailed.diagnostics));
+  assert.ok(detailed.parseResult.root);
+
+  const serialized = serializeEgakuTree(detailed.parseResult.root, {
+    statementOrder: detailed.statementOrder,
+  });
+  const reparsed = parseEgakuWithDiagnostics(serialized);
+  assert.equal(reparsed.diagnostics.length, 0, JSON.stringify(reparsed.diagnostics));
+  assert.equal(
+    treesStructurallyEqual(detailed.parseResult.root, reparsed.parseResult.root),
+    true
+  );
+});
+
+test('v2.2 fonts (dela, oswald, dmserif, bricolage) and components (TapeStrip, CrosshairHUD, MarqueeBand, PolaroidCard) round-trip identically', () => {
+  const prog = `root = Canvas("poster-4x5", "#0C0C0E", "#F5F2EB", "#DC1E28", 0.16, "none", "none", [t1, t2, t3, t4, tape, hud, band, pol])
+t1 = DisplayType("INK", "dela", "giant", "solid", "#F5F2EB", "normal", "left")
+t2 = DisplayType("EDGE", "oswald", "xl", "solid", "#DC1E28", "normal", "right")
+t3 = DisplayType("Atelier", "dmserif", "xl", "italic-serif", "#F5F2EB", "normal", "center")
+t4 = DisplayType("DROP", "bricolage", "lg", "solid", "#F5F2EB", "normal", "left")
+tape = TapeStrip("masking", "#DFC99B", -6, "md", "TKY")
+hud = CrosshairHUD("viewfinder", "#F5F2EB88", "CAM-01", "4K", 2)
+band = MarqueeBand("EGAKU V2.2", "oswald", "#DC1E28", "#F5F2EB", "✦", -2, "sm")
+pol = PolaroidCard("https://example.com/p.jpg", "After rain", "19:42", "#FCFBF7", "#1B1917", -3, "none", "square")`;
+
+  const detailed = parseEgakuWithDiagnostics(prog);
+  assert.equal(detailed.diagnostics.length, 0, JSON.stringify(detailed.diagnostics));
+  assert.ok(detailed.parseResult.root);
+
+  const serialized = serializeEgakuTree(detailed.parseResult.root, {
+    statementOrder: detailed.statementOrder,
+  });
+  const reparsed = parseEgakuWithDiagnostics(serialized);
+  assert.equal(reparsed.diagnostics.length, 0, JSON.stringify(reparsed.diagnostics));
+  assert.equal(
+    treesStructurallyEqual(detailed.parseResult.root, reparsed.parseResult.root),
+    true
+  );
 });

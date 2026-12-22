@@ -4,6 +4,7 @@ import {
   createEgakuStreamingParser,
   mergeOpenUIStatements,
   parseEgakuProgram,
+  parseEgakuWithDiagnostics,
 } from '../engine/parser';
 import { EGAKU_PRESETS } from '../engine/presets';
 import type { CanvasFormat } from '../engine/types';
@@ -172,19 +173,22 @@ export function buildArtDirectorSystemPrompt(options?: {
 }): string {
   const baseSchemaPrompt = egakuLibrary.prompt({
     preamble:
-      'You are Egaku v2.7, a studio-grade Art Director and Generative Graphic Design Engine outputting pure OpenUI Lang programs.',
+      'You are Egaku v2.2, a studio-grade Art Director and Generative Graphic Design Engine outputting pure OpenUI Lang programs (28 components, 14 fonts).',
     additionalRules: [
       'Output valid OpenUI Lang statements starting with `root = Canvas(...)` (in fresh "New design" mode you may emit up to 4 short `// PLAN:` comment lines immediately before `root = Canvas(...)`). Never output markdown code fences, prose explanations, or JSON.',
-      'Follow exact positional argument order for every component signature listed above. Use `null` for skipped optional positional arguments.',
-      'Design Craft Rules: Establish sharp typographic hierarchy (pair 2–3 contrasting fonts from bebas, playfair, script, unbounded, anton, syne, serif, grotesk, mono, jp), generous negative space, and a cohesive 60/30/10 3-color palette (background, ink, 1 intentional accent).',
+      'Follow exact positional argument order for every component signature listed above. Use `null` for skipped optional positional arguments. Note: `LayeredStage(backLayer, subjectLayer, frontLayer)` REQUIRES a non-null `subjectLayer`.',
+      'Design Craft Rules: Establish sharp typographic hierarchy (pair 2–3 contrasting fonts from dela, oswald, dmserif, bricolage, bebas, playfair, script, unbounded, anton, syne, serif, grotesk, mono, jp), generous negative space, and a cohesive 60/30/10 3-color palette (background, ink, 1 intentional accent).',
       'Use `LayeredStage(backLayer, subjectLayer, frontLayer)` for Text-Behind-Subject magazine posters and glass-over-aura compositions.',
       'Use `GlassCard` + `AuraMesh` for frosted glassmorphism and glowing vinyl/music posters.',
       'Use `SpecTable` for JP magazine infoboxes, vinyl tracklists, streetwear specs, and A24 movie billing credits.',
-      'Use `ArcText` for circular/arched kinetic typography and brand stamps.',
+      'Use `ArcText` for circular/arched kinetic typography and brand stamps, and `MarqueeBand` for full-width repeating ticker/ribbon headlines.',
+      'Use `PolaroidCard` + `TapeStrip` for nostalgic scrapbook collages, travel zines, and cafe/lifestyle prints.',
+      'Use `CrosshairHUD` for anime/manga targeting frames, camera viewfinders, and tactical HUD dossiers.',
+      'Use `TextureOverlay` ("paper-fold", "grunge", "dust", "halftone-dots", "scanlines", "photocopy", "riso-speckle") directly inside root `Canvas(..., [...])` for tactile analog print character.',
       'Use `SplitPanels(slices, direction, gap, imageUrl, duotone, skew, children)` for sliced editorial/automotive/cinema compositions.',
       'Use `LogoLockup` + `IconMark` + `CropMarks("blueprint", ...)` for brand identity sheets.',
-      'PhotoFrame positional arguments are (src, fit, duotone, clipShape, contrast, overlayText, focalX, focalY, zoom, cutout). Only set the final `cutout` to `true` when a transparent cutout asset is explicitly available.',
-      'For `PhotoFrame(src, ...)` and `SplitPanels(..., imageUrl, ...)`: ALWAYS use user-uploaded `asset:<id>` references first when provided (never replace them with stock photos or `query:...`). Otherwise pick the best-matching verified real image URL from the research/asset list (Wallhaven, Unsplash, Openverse, Wikimedia, or Monid), or use `query:<concise descriptive keywords>` so the smart asset resolver fetches high-resolution imagery automatically. Never invent fake image URLs.',
+      'PhotoFrame positional arguments (14 total) are (src, fit, duotone, clipShape, contrast, overlayText, focalX, focalY, zoom, cutout, scrim, scrimOpacity, vignette, blendMode). Only set `cutout` (index 9) to `true` when a transparent cutout asset is explicitly available; use `scrim` + `scrimOpacity` + `vignette` whenever text sits over photography.',
+      'For `PhotoFrame(src, ...)`, `PolaroidCard(src, ...)`, and `SplitPanels(..., imageUrl, ...)`: ALWAYS use user-uploaded `asset:<id>` references first when provided (never replace them with stock photos or `query:...`). Otherwise pick the best-matching verified real image URL from the research/asset list (Wallhaven, Unsplash, Openverse, Wikimedia, or Monid). Only use `query:...` when no verified URL fits, and keep it STRICTLY 1–2 concrete noun keywords (e.g. `query:silhouette portrait`, `query:tokyo street`, `query:sports car`, `query:espresso cup`). NEVER write long phrases, mood adjectives, colors, or words like "moody", "cinematic", "aesthetic", or "background". Never invent fake image URLs.',
       'When refining an existing program, preserve any existing `asset:<id>` image references unless the user explicitly asks to replace or remove them.',
       'Keep every text block compact enough to avoid clipping, overflowing the artboard, or colliding with overlapping text blocks. Prefer fewer, bolder elements over cramped layouts.',
     ],
@@ -355,18 +359,25 @@ export interface ProgramValidation {
   parseResult: ParseResult;
 }
 
+function normalizeGeneratedProgram(source: string): string {
+  return stripOpenUIFences(source)
+    // Join accidental line breaks right after assignment `=` (e.g. `photo1 =\nPhotoFrame(...)`)
+    .replace(/^([ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=)[ \t]*\r?\n[ \t]*(?=[A-Z])/gm, '$1 ')
+    .trim();
+}
+
 export function validateOpenUIProgram(source: string): ProgramValidation {
-  const cleaned = stripOpenUIFences(source).trim();
+  const cleaned = normalizeGeneratedProgram(source);
   if (!cleaned) {
     const empty = parseEgakuProgram('');
     return { valid: false, diagnostics: ['Program is empty.'], parseResult: empty };
   }
-  const parseResult = parseEgakuProgram(cleaned);
+  const detailed = parseEgakuWithDiagnostics(cleaned);
+  const parseResult = detailed.parseResult;
   const diagnostics: string[] = [];
-  for (const err of parseResult.meta.errors) {
-    if (err.severity === 'warning') continue;
-    const where = err.statementId ? ` [${err.statementId}]` : err.component ? ` [${err.component}]` : '';
-    diagnostics.push(`${err.code}${where}: ${err.message}`);
+  for (const d of detailed.diagnostics) {
+    const prefix = d.line ? `line ${d.line} ` : '';
+    diagnostics.push(`${prefix}${d.code}: ${d.message}`);
   }
   for (const refName of parseResult.meta.unresolved) {
     diagnostics.push(`unresolved-ref: "${refName}" is not defined.`);
@@ -417,7 +428,7 @@ function buildRequestConfig(params: {
   const body = isAnthropic
     ? {
         model,
-        max_tokens: params.maxTokens ?? 4096,
+        max_tokens: params.maxTokens ?? 6144,
         stream: params.stream,
         temperature: params.temperature ?? 0.7,
         system: params.systemPrompt,
@@ -604,7 +615,7 @@ export async function streamOpenUILang(
   );
 
   const planLines = extractPlanLines(rawAccumulated);
-  const finalClean = stripOpenUIFences(rawAccumulated).trim();
+  const finalClean = normalizeGeneratedProgram(rawAccumulated);
   const finalResult = streamParser.set(finalClean, true);
   req.onUpdate(finalClean, finalResult);
   return { program: finalClean, parseResult: finalResult, planLines };
@@ -755,10 +766,10 @@ export async function validateAndRepairProgram(params: {
       userPrompt: repairPrompt,
       stream: false,
       temperature: 0.2,
-      maxTokens: 4096,
+      maxTokens: 6144,
       signal: params.signal,
     });
-    const repairedProgram = stripOpenUIFences(rawRepair).trim();
+    const repairedProgram = normalizeGeneratedProgram(rawRepair);
     const after = validateOpenUIProgram(repairedProgram);
     if (after.valid) {
       return {

@@ -29,6 +29,37 @@ import {
   type FormatSpec,
 } from './types';
 
+/** Defer ResizeObserver callbacks into requestAnimationFrame to prevent browser ResizeObserver loop warnings when layout state updates inside an observation pass. */
+function createDeferredResizeObserver(callback: () => void): ResizeObserver | null {
+  if (typeof ResizeObserver === 'undefined') return null;
+  let rafId = 0;
+  let disconnected = false;
+  const ro = new ResizeObserver(() => {
+    if (disconnected) return;
+    if (rafId) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (!disconnected) callback();
+      });
+    } else {
+      callback();
+    }
+  });
+  const originalDisconnect = ro.disconnect.bind(ro);
+  ro.disconnect = () => {
+    disconnected = true;
+    if (rafId) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    originalDisconnect();
+  };
+  return ro;
+}
+
 export type MediaQueryResolver = (query: string) => Promise<string | null>;
 export type CanvasFitMode = 'width' | 'contain' | 'none';
 
@@ -105,6 +136,7 @@ function nodeContainsVisualHero(node: ElementNode): boolean {
   const inner = unwrapAdjust(node);
   if (
     inner.typeName === 'PhotoFrame' ||
+    inner.typeName === 'PolaroidCard' ||
     inner.typeName === 'GeoShape' ||
     inner.typeName === 'AuraMesh' ||
     inner.typeName === 'GlassCard' ||
@@ -132,6 +164,7 @@ function isGrowableBodyNode(node: ElementNode, format: CanvasFormat): boolean {
     inner.typeName === 'BentoPoster' ||
     inner.typeName === 'GlassCard' ||
     inner.typeName === 'PhotoFrame' ||
+    inner.typeName === 'PolaroidCard' ||
     inner.typeName === 'GeoShape' ||
     inner.typeName === 'AuraMesh' ||
     inner.typeName === 'ArcText' ||
@@ -327,10 +360,10 @@ const DisplayTypeView: React.FC<{
     measureAndFit();
 
     let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && boxRef.current) {
-      ro = new ResizeObserver(measureAndFit);
-      ro.observe(boxRef.current);
-      if (boxRef.current) {
+    if (boxRef.current) {
+      ro = createDeferredResizeObserver(measureAndFit);
+      if (ro) {
+        ro.observe(boxRef.current);
         for (const c of collectLayoutConstraints(boxRef.current)) {
           ro.observe(c.el);
         }
@@ -449,9 +482,8 @@ const VerticalTypeView: React.FC<{
       setFontSize((prev) => (prev === next ? prev : next));
     };
     fit();
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && boxRef.current) {
-      ro = new ResizeObserver(fit);
+    const ro = boxRef.current ? createDeferredResizeObserver(fit) : null;
+    if (ro && boxRef.current) {
       ro.observe(boxRef.current);
     }
     const onFonts = () => fit();
@@ -575,9 +607,8 @@ const EditorialCopyView: React.FC<{
       setFittedFontSize((p) => (p === best ? p : best));
     };
     fit();
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && pRef.current) {
-      ro = new ResizeObserver(fit);
+    const ro = pRef.current ? createDeferredResizeObserver(fit) : null;
+    if (ro && pRef.current) {
       ro.observe(pRef.current);
       const bounded = pRef.current.closest('[data-bounded-container="true"]');
       if (bounded) ro.observe(bounded);
@@ -671,9 +702,8 @@ const KineticRepeatView: React.FC<{
       setFontSize((prev) => (prev === next ? prev : next));
     };
     fit();
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && boxRef.current) {
-      ro = new ResizeObserver(fit);
+    const ro = boxRef.current ? createDeferredResizeObserver(fit) : null;
+    if (ro && boxRef.current) {
       ro.observe(boxRef.current);
     }
     const onFonts = () => fit();
@@ -841,7 +871,30 @@ const PhotoFrameView: React.FC<{
   const focalY = Math.max(0, Math.min(100, Number(props.focalY ?? 50)));
   const zoom = Math.max(1, Math.min(4, Number(props.zoom ?? 1)));
   const cutout = props.cutout === true;
+  const scrim = String(props.scrim ?? 'none');
+  const scrimOpacity = Math.max(0, Math.min(1, Number(props.scrimOpacity ?? 0.62)));
+  const vignette = Math.max(0, Math.min(1, Number(props.vignette ?? 0)));
+  const rawBlendMode = (props.blendMode as React.CSSProperties['mixBlendMode'] | undefined) ?? 'normal';
   const transparentFrame = inLayeredSubject || cutout;
+  const isCircle = clipShape === 'circle';
+  const circleWrapRef = useRef<HTMLDivElement | null>(null);
+  const [circleSize, setCircleSize] = useState<number>(0);
+
+  useEffect(() => {
+    if (!isCircle) return;
+    const el = circleWrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const s = Math.floor(Math.min(r.width, r.height));
+      if (s > 0) setCircleSize((prev) => (prev === s ? prev : s));
+    };
+    measure();
+    const ro = createDeferredResizeObserver(measure);
+    if (!ro) return;
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isCircle]);
 
   const [imgError, setImgError] = useState(false);
   const resolveMediaQuery = useContext(MediaResolverContext);
@@ -911,34 +964,35 @@ const PhotoFrameView: React.FC<{
 
   const u = tokens.unitBase;
   const mattePad = isMatteFrame ? Math.round(u * 2.8) : 0;
+  const effectiveBlendMode: React.CSSProperties['mixBlendMode'] | undefined =
+    rawBlendMode !== 'normal'
+      ? rawBlendMode
+      : inLayeredSubject && !cutout
+      ? 'lighten'
+      : undefined;
 
-  return (
-    <div
-      data-node-id={nodeId}
-      data-node-type="PhotoFrame"
-      data-cutout={cutout ? 'true' : undefined}
-      className={clipClass}
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        minHeight: 0,
-        minWidth: 0,
-        overflow: 'hidden',
-        padding: isMatteFrame ? `${mattePad}px` : undefined,
-        boxSizing: 'border-box',
-        backgroundColor: isMatteFrame
-          ? '#F7F5F0'
-          : transparentFrame
-          ? 'transparent'
-          : 'rgba(17,17,17,0.06)',
-        border: isMatteFrame ? '1px solid rgba(17,17,17,0.12)' : undefined,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        mixBlendMode: inLayeredSubject && !cutout ? 'lighten' : undefined,
-      }}
-    >
+  const scrimAlpha = Number(scrimOpacity.toFixed(3));
+  const scrimBackground = (() => {
+    switch (scrim) {
+      case 'bottom':
+        return `linear-gradient(to top, rgba(8,8,10,${scrimAlpha}) 0%, rgba(8,8,10,${(scrimAlpha * 0.45).toFixed(3)}) 42%, rgba(8,8,10,0) 78%)`;
+      case 'top':
+        return `linear-gradient(to bottom, rgba(8,8,10,${scrimAlpha}) 0%, rgba(8,8,10,${(scrimAlpha * 0.45).toFixed(3)}) 40%, rgba(8,8,10,0) 76%)`;
+      case 'left':
+        return `linear-gradient(to right, rgba(8,8,10,${scrimAlpha}) 0%, rgba(8,8,10,${(scrimAlpha * 0.35).toFixed(3)}) 45%, rgba(8,8,10,0) 80%)`;
+      case 'right':
+        return `linear-gradient(to left, rgba(8,8,10,${scrimAlpha}) 0%, rgba(8,8,10,${(scrimAlpha * 0.35).toFixed(3)}) 45%, rgba(8,8,10,0) 80%)`;
+      case 'radial':
+        return `radial-gradient(circle at 50% 45%, rgba(8,8,10,0) 24%, rgba(8,8,10,${scrimAlpha}) 100%)`;
+      case 'duotone-fade':
+        return `linear-gradient(180deg, rgba(12,12,16,${(scrimAlpha * 0.55).toFixed(3)}) 0%, rgba(12,12,16,0.08) 45%, rgba(12,12,16,${scrimAlpha}) 100%)`;
+      default:
+        return undefined;
+    }
+  })();
+
+  const innerFrameContent = (
+    <>
       {resolvingQuery ? (
         <div
           className="animate-pulse"
@@ -1025,12 +1079,42 @@ const PhotoFrameView: React.FC<{
         />
       )}
 
+      {scrimBackground && scrimOpacity > 0 ? (
+        <div
+          aria-hidden="true"
+          data-photo-scrim={scrim}
+          style={{
+            position: 'absolute',
+            inset: isMatteFrame ? `${mattePad}px` : 0,
+            pointerEvents: 'none',
+            background: scrimBackground,
+            zIndex: 1,
+          }}
+        />
+      ) : null}
+
+      {vignette > 0 ? (
+        <div
+          aria-hidden="true"
+          data-photo-vignette="true"
+          style={{
+            position: 'absolute',
+            inset: isMatteFrame ? `${mattePad}px` : 0,
+            pointerEvents: 'none',
+            background: `radial-gradient(ellipse at center, rgba(6,6,8,0) ${Math.round(52 - vignette * 24)}%, rgba(6,6,8,${(vignette * 0.72).toFixed(3)}) 100%)`,
+            boxShadow: `inset 0 0 ${Math.round(u * (12 + vignette * 16))}px ${Math.round(u * (1 + vignette * 4))}px rgba(6,6,8,${(vignette * 0.55).toFixed(3)})`,
+            zIndex: 2,
+          }}
+        />
+      ) : null}
+
       {overlayText ? (
         <div
           style={{
             position: 'absolute',
             insetInline: 0,
             bottom: 0,
+            zIndex: 3,
             padding: `${Math.round(u * 2.2)}px ${Math.round(u * 2)}px ${Math.round(u * 1.6)}px`,
             background:
               'linear-gradient(to top, rgba(10,10,10,0.82), rgba(10,10,10,0))',
@@ -1048,6 +1132,87 @@ const PhotoFrameView: React.FC<{
           {overlayText}
         </div>
       ) : null}
+    </>
+  );
+
+  if (isCircle) {
+    return (
+      <div
+        ref={circleWrapRef}
+        data-node-id={nodeId}
+        data-node-type="PhotoFrame"
+        data-cutout={cutout ? 'true' : undefined}
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+          minHeight: 0,
+          minWidth: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          mixBlendMode: effectiveBlendMode,
+        }}
+      >
+        <div
+          className="egaku-clip-circle"
+          style={{
+            position: 'relative',
+            width: circleSize > 0 ? `${circleSize}px` : '100%',
+            height: circleSize > 0 ? `${circleSize}px` : '100%',
+            aspectRatio: '1 / 1',
+            maxWidth: '100%',
+            maxHeight: '100%',
+            flexShrink: 0,
+            overflow: 'hidden',
+            borderRadius: '9999px',
+            padding: isMatteFrame ? `${mattePad}px` : undefined,
+            boxSizing: 'border-box',
+            backgroundColor: isMatteFrame
+              ? '#F7F5F0'
+              : transparentFrame
+              ? 'transparent'
+              : 'rgba(17,17,17,0.06)',
+            border: isMatteFrame ? '1px solid rgba(17,17,17,0.12)' : undefined,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {innerFrameContent}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="PhotoFrame"
+      data-cutout={cutout ? 'true' : undefined}
+      className={clipClass}
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minHeight: 0,
+        minWidth: 0,
+        overflow: 'hidden',
+        padding: isMatteFrame ? `${mattePad}px` : undefined,
+        boxSizing: 'border-box',
+        backgroundColor: isMatteFrame
+          ? '#F7F5F0'
+          : transparentFrame
+          ? 'transparent'
+          : 'rgba(17,17,17,0.06)',
+        border: isMatteFrame ? '1px solid rgba(17,17,17,0.12)' : undefined,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        mixBlendMode: effectiveBlendMode,
+      }}
+    >
+      {innerFrameContent}
     </div>
   );
 };
@@ -2051,12 +2216,27 @@ const EditorialGridView: React.FC<{
         gridTemplateColumns: isSingleColStack
           ? 'minmax(0, 1fr)'
           : `repeat(${columns}, minmax(0, 1fr))`,
-        // Single-column stacks get explicit equal row tracks. Flex auto-height
-        // cells shrank/grew with their own content, so two sibling DisplayType
-        // nodes could ratchet each other's fitted size forever. Fixed row
-        // tracks give every child a stable box to fit against.
+        // Single-column stacks give hero/visual children flexible 1fr tracks
+        // and compact chrome (MetaStrip, StickerBadge, MarqueeBand, LogoLockup,
+        // SpecTable, captions) crisp auto tracks so nothing gets squished into
+        // equal-height bands or crushes circular photos / badges.
         gridTemplateRows: isSingleColStack
-          ? `repeat(${children.length}, minmax(0, 1fr))`
+          ? children
+              .map((child) => {
+                if (nodeContainsVisualHero(child)) return 'minmax(0, 1fr)';
+                const inner = unwrapAdjust(child);
+                if (
+                  inner.typeName === 'DisplayType' &&
+                  !hasVisualChildren &&
+                  ['lg', 'xl', 'giant'].includes(String(inner.props?.size ?? 'lg'))
+                ) {
+                  // Pure display-type stacks keep equal 1fr tracks so sibling
+                  // auto-fit DisplayType nodes cannot ratchet each other's size.
+                  return 'minmax(0, 1fr)';
+                }
+                return 'auto';
+              })
+              .join(' ')
           : rows && rows > 1
           ? `repeat(${rows}, minmax(0, 1fr))`
           : undefined,
@@ -2275,7 +2455,10 @@ const LayeredStageView: React.FC<{
   const layerGap = Math.round(u * 1.2);
 
   const frontInnerRef = useRef<HTMLDivElement | null>(null);
-  const [frontHeight, setFrontHeight] = useState<number>(0);
+  const [frontMetrics, setFrontMetrics] = useState<{ h: number; stageH: number }>({
+    h: 0,
+    stageH: 0,
+  });
 
   useLayoutEffect(() => {
     const el = frontInnerRef.current;
@@ -2284,13 +2467,18 @@ const LayeredStageView: React.FC<{
     const measure = () => {
       if (cancelled) return;
       const h = el.offsetHeight;
-      setFrontHeight((prev) => (Math.abs(prev - h) <= 1 ? prev : h));
+      const stageH = el.parentElement?.clientHeight ?? 0;
+      setFrontMetrics((prev) =>
+        Math.abs(prev.h - h) <= 1 && Math.abs(prev.stageH - stageH) <= 1
+          ? prev
+          : { h, stageH }
+      );
     };
     measure();
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(measure);
+    const ro = createDeferredResizeObserver(measure);
+    if (ro) {
       ro.observe(el);
+      if (el.parentElement) ro.observe(el.parentElement);
     }
     return () => {
       cancelled = true;
@@ -2298,12 +2486,30 @@ const LayeredStageView: React.FC<{
     };
   }, [frontNodes.length]);
 
-  // Reserve the foreground overlay band so background display type never
-  // collides with foreground titles. Only applies when front content exists.
-  const backPadBottom =
-    frontNodes.length > 0 && frontHeight > 0
-      ? layerPad + frontHeight + layerGap
-      : layerPad;
+  const backIsBackdropOnly =
+    backNodes.length > 0 &&
+    backNodes.every((n) => {
+      const inner = unwrapAdjust(n);
+      return (
+        inner.typeName === 'GeoShape' ||
+        inner.typeName === 'AuraMesh' ||
+        inner.typeName === 'KineticRepeat' ||
+        inner.typeName === 'PhotoFrame'
+      );
+    });
+
+  // Reserve the foreground overlay band only when backLayer holds text and the
+  // foreground is a compact overlay (<48% of stage height), so full-bleed
+  // backdrops and full-stage overlay grids are never crushed or clipped.
+  const shouldReserveFrontBand =
+    !backIsBackdropOnly &&
+    frontNodes.length > 0 &&
+    frontMetrics.h > 0 &&
+    (frontMetrics.stageH <= 0 || frontMetrics.h < frontMetrics.stageH * 0.48);
+
+  const backPadBottom = shouldReserveFrontBand
+    ? layerPad + frontMetrics.h + layerGap
+    : layerPad;
 
   return (
     <div
@@ -2323,6 +2529,7 @@ const LayeredStageView: React.FC<{
       {/* Layer 1: Background / Text-Behind-Subject */}
       <div
         data-bounded-container="true"
+        data-layer-slot="back"
         style={{
           position: 'absolute',
           inset: 0,
@@ -2342,6 +2549,7 @@ const LayeredStageView: React.FC<{
 
       {/* Layer 2: Focal Subject Plane */}
       <div
+        data-layer-slot="subject"
         style={{
           position: 'absolute',
           inset: 0,
@@ -2366,6 +2574,7 @@ const LayeredStageView: React.FC<{
       {frontNodes.length > 0 ? (
         <div
           data-bounded-container="true"
+          data-layer-slot="front"
           style={{
             position: 'absolute',
             inset: 0,
@@ -2780,6 +2989,780 @@ const ArcTextView: React.FC<{
   );
 };
 
+function seededRand(seed: number): () => number {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+const TextureOverlayView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const uid = useId().replace(/:/g, '');
+  const kind = String(props.kind ?? 'paper-fold');
+  const opacity = Math.max(0, Math.min(1, Number(props.opacity ?? 0.35)));
+  const color = (props.color as string | undefined) ?? '#111111';
+  const blendMode =
+    (props.blendMode as React.CSSProperties['mixBlendMode'] | undefined) ??
+    'multiply';
+
+  const baseStyle: React.CSSProperties = {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    pointerEvents: 'none',
+    zIndex: 18,
+    opacity,
+    mixBlendMode: blendMode,
+    overflow: 'hidden',
+  };
+
+  if (kind === 'paper-fold') {
+    return (
+      <div
+        aria-hidden="true"
+        data-node-id={nodeId}
+        data-node-type="TextureOverlay"
+        data-texture-kind="paper-fold"
+        style={{
+          ...baseStyle,
+          backgroundImage: [
+            // Vertical center crease
+            'linear-gradient(90deg, transparent 0%, transparent 49.1%, rgba(0,0,0,0.28) 49.85%, rgba(255,255,255,0.42) 50.25%, transparent 51.4%, transparent 100%)',
+            // Horizontal mid crease
+            'linear-gradient(180deg, transparent 0%, transparent 49.2%, rgba(0,0,0,0.32) 49.9%, rgba(255,255,255,0.46) 50.35%, transparent 51.5%, transparent 100%)',
+            // Subtle upper & lower quarter folds
+            'linear-gradient(180deg, transparent 0%, transparent 24.4%, rgba(0,0,0,0.14) 24.9%, rgba(255,255,255,0.22) 25.2%, transparent 26%, transparent 74.3%, rgba(0,0,0,0.15) 74.9%, rgba(255,255,255,0.22) 75.2%, transparent 76.2%, transparent 100%)',
+            // Soft diagonal quadrant shading
+            'linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 48%, rgba(0,0,0,0.08) 100%)',
+          ].join(', '),
+        }}
+      />
+    );
+  }
+
+  if (kind === 'scanlines') {
+    return (
+      <div
+        aria-hidden="true"
+        data-node-id={nodeId}
+        data-node-type="TextureOverlay"
+        data-texture-kind="scanlines"
+        style={{
+          ...baseStyle,
+          backgroundImage: [
+            `repeating-linear-gradient(0deg, ${color} 0px, ${color} 1.5px, transparent 1.5px, transparent 5px)`,
+            'linear-gradient(180deg, rgba(255,255,255,0.12) 0%, transparent 18%, transparent 42%, rgba(0,0,0,0.14) 68%, transparent 100%)',
+          ].join(', '),
+        }}
+      />
+    );
+  }
+
+  if (kind === 'halftone-dots') {
+    const patId = `egk-ht-${uid}`;
+    return (
+      <svg
+        aria-hidden="true"
+        data-node-id={nodeId}
+        data-node-type="TextureOverlay"
+        data-texture-kind="halftone-dots"
+        style={baseStyle}
+      >
+        <defs>
+          <pattern id={patId} width="12" height="12" patternUnits="userSpaceOnUse">
+            <circle cx="3" cy="3" r="2" fill={color} />
+            <circle cx="9" cy="9" r="1.45" fill={color} opacity="0.72" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${patId})`} />
+      </svg>
+    );
+  }
+
+  if (kind === 'dust') {
+    const rand = seededRand(stringSeed(nodeId) + 911);
+    const specks = Array.from({ length: 72 }, (_, i) => ({
+      key: i,
+      cx: (rand() * 100).toFixed(2),
+      cy: (rand() * 100).toFixed(2),
+      r: (0.12 + rand() * 0.42).toFixed(2),
+      op: (0.28 + rand() * 0.65).toFixed(2),
+    }));
+    const hairs = Array.from({ length: 8 }, (_, i) => {
+      const x1 = rand() * 100;
+      const y1 = rand() * 100;
+      const dx = (rand() - 0.5) * 14;
+      const dy = (rand() - 0.5) * 10;
+      return {
+        key: i,
+        d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${(x1 + dx * 0.5 + (rand() - 0.5) * 4).toFixed(1)} ${(y1 + dy * 0.5 + (rand() - 0.5) * 4).toFixed(1)} ${(x1 + dx).toFixed(1)} ${(y1 + dy).toFixed(1)}`,
+      };
+    });
+    return (
+      <svg
+        aria-hidden="true"
+        data-node-id={nodeId}
+        data-node-type="TextureOverlay"
+        data-texture-kind="dust"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={baseStyle}
+      >
+        {specks.map((s) => (
+          <circle
+            key={s.key}
+            cx={s.cx}
+            cy={s.cy}
+            r={s.r}
+            fill={color}
+            opacity={s.op}
+          />
+        ))}
+        {hairs.map((h) => (
+          <path
+            key={h.key}
+            d={h.d}
+            fill="none"
+            stroke={color}
+            strokeWidth="0.14"
+            opacity="0.55"
+          />
+        ))}
+      </svg>
+    );
+  }
+
+  if (kind === 'photocopy') {
+    const filterId = `egk-copy-${uid}`;
+    return (
+      <svg
+        aria-hidden="true"
+        data-node-id={nodeId}
+        data-node-type="TextureOverlay"
+        data-texture-kind="photocopy"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={baseStyle}
+      >
+        <defs>
+          <filter id={filterId} x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.015 0.9"
+              numOctaves="2"
+              seed={7}
+              result="streaks"
+            />
+            <feColorMatrix
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 2.6 -1.15"
+              in="streaks"
+            />
+          </filter>
+        </defs>
+        <rect width="100" height="100" filter={`url(#${filterId})`} fill={color} />
+        <rect x="0" y="0" width="2.2" height="100" fill={color} opacity="0.22" />
+        <rect x="97.8" y="0" width="2.2" height="100" fill={color} opacity="0.18" />
+        <line x1="21" y1="0" x2="21" y2="100" stroke={color} strokeWidth="0.25" opacity="0.3" />
+        <line x1="78" y1="0" x2="78" y2="100" stroke={color} strokeWidth="0.2" opacity="0.24" />
+      </svg>
+    );
+  }
+
+  if (kind === 'riso-speckle') {
+    const rand = seededRand(stringSeed(nodeId) + 313);
+    const dots = Array.from({ length: 120 }, (_, i) => ({
+      key: i,
+      cx: (rand() * 100).toFixed(2),
+      cy: (rand() * 100).toFixed(2),
+      r: (0.14 + rand() * 0.34).toFixed(2),
+      op: (0.18 + rand() * 0.5).toFixed(2),
+    }));
+    const filterId = `egk-riso-${uid}`;
+    return (
+      <svg
+        aria-hidden="true"
+        data-node-id={nodeId}
+        data-node-type="TextureOverlay"
+        data-texture-kind="riso-speckle"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={baseStyle}
+      >
+        <defs>
+          <filter id={filterId} x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="1.15"
+              numOctaves="2"
+              seed={19}
+              result="grain"
+            />
+            <feColorMatrix
+              type="matrix"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.9 -0.88"
+              in="grain"
+            />
+          </filter>
+        </defs>
+        <rect width="100" height="100" filter={`url(#${filterId})`} fill={color} opacity="0.45" />
+        {dots.map((d) => (
+          <circle
+            key={d.key}
+            cx={d.cx}
+            cy={d.cy}
+            r={d.r}
+            fill={color}
+            opacity={d.op}
+          />
+        ))}
+      </svg>
+    );
+  }
+
+  // Default: 'grunge'
+  const filterId = `egk-grunge-${uid}`;
+  return (
+    <svg
+      aria-hidden="true"
+      data-node-id={nodeId}
+      data-node-type="TextureOverlay"
+      data-texture-kind="grunge"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      style={baseStyle}
+    >
+      <defs>
+        <filter id={filterId} x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.065 0.085"
+            numOctaves="4"
+            seed={11}
+            result="noise"
+          />
+          <feColorMatrix
+            type="matrix"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 2.9 -1.25"
+            in="noise"
+          />
+        </filter>
+      </defs>
+      <rect width="100" height="100" filter={`url(#${filterId})`} fill={color} />
+    </svg>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// v2.2 Pinterest-Signature Components (TapeStrip, CrosshairHUD, MarqueeBand, PolaroidCard)
+// ---------------------------------------------------------------------------
+
+const TapeStripView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const { tokens } = useCanvasStage();
+  const styleKind = String(props.style ?? 'masking');
+  const defaultColor =
+    styleKind === 'scotch'
+      ? '#FFFFFF'
+      : styleKind === 'duct'
+        ? '#8D9299'
+        : styleKind === 'hazard'
+          ? '#FACC15'
+          : styleKind === 'washi'
+            ? '#F3C6C6'
+            : '#E9DFC4';
+  const color = (props.color as string | undefined) ?? defaultColor;
+  const rotate = Number(props.rotate ?? 0);
+  const widthKey = String(props.width ?? 'md');
+  const label = props.label ? String(props.label) : '';
+  const u = tokens.unitBase;
+
+  const widthCss =
+    widthKey === 'full'
+      ? '100%'
+      : widthKey === 'lg'
+        ? `${Math.round(u * 26)}px`
+        : widthKey === 'sm'
+          ? `${Math.round(u * 12)}px`
+          : `${Math.round(u * 18)}px`;
+  const heightPx = Math.round(u * (styleKind === 'hazard' ? 3.8 : 4.2));
+  const opacity =
+    styleKind === 'scotch' ? 0.56 : styleKind === 'duct' ? 0.92 : styleKind === 'washi' ? 0.78 : 0.84;
+
+  const bgImage =
+    styleKind === 'hazard'
+      ? `repeating-linear-gradient(-45deg, ${color}, ${color} ${Math.round(u * 1.4)}px, #111111 ${Math.round(u * 1.4)}px, #111111 ${Math.round(u * 2.8)}px)`
+      : styleKind === 'washi'
+        ? `repeating-linear-gradient(90deg, transparent, transparent ${Math.round(u * 1.2)}px, rgba(255,255,255,0.28) ${Math.round(u * 1.2)}px, rgba(255,255,255,0.28) ${Math.round(u * 1.8)}px)`
+        : 'linear-gradient(180deg, rgba(255,255,255,0.24) 0%, rgba(0,0,0,0.06) 100%)';
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="TapeStrip"
+      style={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        width: '100%',
+        pointerEvents: 'none',
+      }}
+    >
+      <div
+        style={{
+          width: widthCss,
+          height: `${heightPx}px`,
+          backgroundColor: color,
+          backgroundImage: bgImage,
+          opacity,
+          transform: rotate ? `rotate(${rotate}deg)` : undefined,
+          clipPath:
+            styleKind === 'hazard'
+              ? undefined
+              : 'polygon(0% 8%, 3% 0%, 97% 2%, 100% 10%, 98% 92%, 96% 100%, 2% 96%, 0% 88%)',
+          boxShadow: '0 2px 6px rgba(0,0,0,0.16)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingInline: `${Math.round(u)}px`,
+        }}
+      >
+        {label ? (
+          <span
+            style={{
+              fontFamily: fontFamilyFor('mono'),
+              fontSize: `${Math.max(10, Math.round(u * 1.15))}px`,
+              fontWeight: 700,
+              letterSpacing: '0.16em',
+              textTransform: 'uppercase',
+              color: styleKind === 'hazard' ? '#111111' : '#1F1B16',
+              background: styleKind === 'hazard' ? color : 'transparent',
+              paddingInline: styleKind === 'hazard' ? '6px' : undefined,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {label}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+const CrosshairHUDView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const { tokens } = useCanvasStage();
+  const variant = String(props.variant ?? 'viewfinder');
+  const color = (props.color as string | undefined) ?? 'var(--egaku-accent)';
+  const label = props.label ? String(props.label) : '';
+  const sublabel = props.sublabel ? String(props.sublabel) : '';
+  const strokeWidth = Math.max(1, Math.min(6, Number(props.strokeWidth ?? 2)));
+  const u = tokens.unitBase;
+  const bracket = Math.round(u * 3.8);
+  const inset = Math.round(u * 2.2);
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="CrosshairHUD"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        zIndex: 17,
+        color,
+      }}
+    >
+      {variant === 'grid-dots' ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: `${inset}px`,
+            backgroundImage: `radial-gradient(${color} 1.4px, transparent 1.4px)`,
+            backgroundSize: `${Math.round(u * 3.2)}px ${Math.round(u * 3.2)}px`,
+            opacity: 0.45,
+          }}
+        />
+      ) : null}
+
+      {variant === 'viewfinder' || variant === 'box' ? (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              top: inset,
+              left: inset,
+              width: bracket,
+              height: bracket,
+              borderTop: `${strokeWidth}px solid ${color}`,
+              borderLeft: `${strokeWidth}px solid ${color}`,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: inset,
+              right: inset,
+              width: bracket,
+              height: bracket,
+              borderTop: `${strokeWidth}px solid ${color}`,
+              borderRight: `${strokeWidth}px solid ${color}`,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              bottom: inset,
+              left: inset,
+              width: bracket,
+              height: bracket,
+              borderBottom: `${strokeWidth}px solid ${color}`,
+              borderLeft: `${strokeWidth}px solid ${color}`,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              bottom: inset,
+              right: inset,
+              width: bracket,
+              height: bracket,
+              borderBottom: `${strokeWidth}px solid ${color}`,
+              borderRight: `${strokeWidth}px solid ${color}`,
+            }}
+          />
+        </>
+      ) : null}
+
+      {variant === 'box' ? (
+        <div
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            width: '48%',
+            height: '42%',
+            transform: 'translate(-50%, -50%)',
+            border: `${strokeWidth}px solid ${color}`,
+            boxShadow: `0 0 0 1px ${color}40`,
+          }}
+        />
+      ) : null}
+
+      {variant === 'crosshair' || variant === 'viewfinder' ? (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            width: `${Math.round(u * 10)}px`,
+            height: `${Math.round(u * 10)}px`,
+            transform: 'translate(-50%, -50%)',
+            opacity: variant === 'crosshair' ? 0.92 : 0.65,
+          }}
+        >
+          <line x1="50" y1="12" x2="50" y2="38" stroke={color} strokeWidth={strokeWidth * 1.4} />
+          <line x1="50" y1="62" x2="50" y2="88" stroke={color} strokeWidth={strokeWidth * 1.4} />
+          <line x1="12" y1="50" x2="38" y2="50" stroke={color} strokeWidth={strokeWidth * 1.4} />
+          <line x1="62" y1="50" x2="88" y2="50" stroke={color} strokeWidth={strokeWidth * 1.4} />
+          <circle cx="50" cy="50" r="8" fill="none" stroke={color} strokeWidth={strokeWidth} />
+        </svg>
+      ) : null}
+
+      {label ? (
+        <div
+          style={{
+            position: 'absolute',
+            top: inset + Math.round(u * 0.9),
+            left: inset + Math.round(u * 1.2),
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: `${Math.round(u * 0.6)}px`,
+            fontFamily: fontFamilyFor('mono'),
+            fontSize: `${Math.max(11, Math.round(u * 1.25))}px`,
+            fontWeight: 700,
+            letterSpacing: '0.14em',
+            textTransform: 'uppercase',
+            color,
+          }}
+        >
+          <span
+            style={{
+              width: `${Math.round(u * 0.9)}px`,
+              height: `${Math.round(u * 0.9)}px`,
+              borderRadius: '9999px',
+              background: color,
+              display: 'inline-block',
+            }}
+          />
+          <span>{label}</span>
+        </div>
+      ) : null}
+
+      {sublabel ? (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: inset + Math.round(u * 0.9),
+            right: inset + Math.round(u * 1.2),
+            fontFamily: fontFamilyFor('mono'),
+            fontSize: `${Math.max(11, Math.round(u * 1.2))}px`,
+            fontWeight: 600,
+            letterSpacing: '0.14em',
+            textTransform: 'uppercase',
+            color,
+          }}
+        >
+          {sublabel}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const MarqueeBandView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const { tokens } = useCanvasStage();
+  const text = String(props.text ?? 'EGAKU STUDIO');
+  const font = (props.font as EgakuFont | undefined) ?? 'oswald';
+  const bg = (props.bg as string | undefined) ?? 'var(--egaku-accent)';
+  const color = (props.color as string | undefined) ?? '#FFFFFF';
+  const separator = String(props.separator ?? ' ✦ ');
+  const rotate = Number(props.rotate ?? 0);
+  const sizeKey = String(props.size ?? 'md');
+  const metrics = FONT_METRICS[font] ?? FONT_METRICS.oswald;
+  const u = tokens.unitBase;
+
+  const fontSizePx =
+    sizeKey === 'lg'
+      ? Math.round(u * 4.4)
+      : sizeKey === 'sm'
+        ? Math.round(u * 2.0)
+        : Math.round(u * 3.0);
+  const padY = Math.max(6, Math.round(fontSizePx * 0.28));
+  const repeated = Array.from({ length: 10 }, () => text).join(separator);
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="MarqueeBand"
+      style={{
+        width: '100%',
+        overflow: 'hidden',
+        background: bg,
+        color,
+        padding: `${padY}px 0`,
+        transform: rotate ? `rotate(${rotate}deg) scale(1.06)` : undefined,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+      }}
+    >
+      <span
+        style={{
+          fontFamily: metrics.fontFamily,
+          fontSize: `${fontSizePx}px`,
+          fontWeight: metrics.weight,
+          lineHeight: 1.02,
+          letterSpacing: '0.06em',
+          textTransform: metrics.uppercaseDefault ? 'uppercase' : 'none',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {repeated}
+      </span>
+    </div>
+  );
+};
+
+const PolaroidCardView: React.FC<{
+  props: Record<string, unknown>;
+  nodeId: string;
+}> = ({ props, nodeId }) => {
+  const { tokens, filterPrefix } = useCanvasStage();
+  const resolveMediaQuery = useContext(MediaResolverContext);
+  const rawSrc = String(props.src ?? '');
+  const caption = props.caption ? String(props.caption) : '';
+  const subcaption = props.subcaption ? String(props.subcaption) : '';
+  const frameColor = (props.frameColor as string | undefined) ?? '#FAF8F4';
+  const inkColor = (props.inkColor as string | undefined) ?? '#1A1A1A';
+  const rotate = Number(props.rotate ?? 0);
+  const duotone = (props.duotone as DuotoneFilter | undefined) ?? 'none';
+  const aspect = String(props.aspect ?? 'square');
+  const u = tokens.unitBase;
+
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(
+    rawSrc && !rawSrc.startsWith('query:') && !rawSrc.startsWith('asset:') ? rawSrc : null
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!rawSrc) {
+      setResolvedUrl(null);
+      return;
+    }
+    if (!rawSrc.startsWith('query:') && !rawSrc.startsWith('asset:')) {
+      setResolvedUrl(rawSrc);
+      return;
+    }
+    if (!resolveMediaQuery) {
+      setResolvedUrl(null);
+      return;
+    }
+    resolveMediaQuery(rawSrc)
+      .then((url) => {
+        if (active && url) setResolvedUrl(url);
+      })
+      .catch(() => {
+        if (active) setResolvedUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [rawSrc, resolveMediaQuery]);
+
+  const padSide = Math.round(u * 1.8);
+  const padBottom = Math.round(u * (caption || subcaption ? 6.4 : 4.2));
+  const aspectRatioCss =
+    aspect === 'portrait' ? '3 / 4' : aspect === 'landscape' ? '4 / 3' : '1 / 1';
+  const filterCss = getDuotoneFilterCss(duotone, filterPrefix);
+
+  return (
+    <div
+      data-node-id={nodeId}
+      data-node-type="PolaroidCard"
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 0,
+        minWidth: 0,
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxHeight: '100%',
+          background: frameColor,
+          padding: `${padSide}px ${padSide}px ${padBottom}px`,
+          borderRadius: `${Math.round(u * 0.4)}px`,
+          boxShadow: '0 14px 32px rgba(0,0,0,0.22), 0 2px 6px rgba(0,0,0,0.12)',
+          transform: rotate ? `rotate(${rotate}deg)` : undefined,
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            aspectRatio: aspectRatioCss,
+            overflow: 'hidden',
+            background: '#1E1E1E',
+            borderRadius: '2px',
+          }}
+        >
+          {resolvedUrl ? (
+            <img
+              src={resolvedUrl}
+              alt={caption || 'Polaroid photograph'}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+                filter: filterCss,
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#A1A1AA',
+                fontFamily: fontFamilyFor('mono'),
+                fontSize: `${Math.round(u * 1.2)}px`,
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+              }}
+            >
+              {rawSrc ? rawSrc.replace(/^query:/, '') : 'photo'}
+            </div>
+          )}
+        </div>
+
+        {(caption || subcaption) ? (
+          <div
+            style={{
+              marginTop: `${Math.round(u * 1.1)}px`,
+              marginBottom: `${-Math.round(padBottom * 0.78)}px`,
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              gap: `${Math.round(u)}px`,
+              color: inkColor,
+              minWidth: 0,
+            }}
+          >
+            {caption ? (
+              <span
+                style={{
+                  fontFamily: fontFamilyFor('script'),
+                  fontSize: `${Math.max(18, Math.round(u * 2.9))}px`,
+                  fontWeight: 700,
+                  lineHeight: 1.05,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {caption}
+              </span>
+            ) : <span />}
+            {subcaption ? (
+              <span
+                style={{
+                  fontFamily: fontFamilyFor('mono'),
+                  fontSize: `${Math.max(10, Math.round(u * 1.1))}px`,
+                  letterSpacing: '0.12em',
+                  textTransform: 'uppercase',
+                  opacity: 0.65,
+                  flexShrink: 0,
+                }}
+              >
+                {subcaption}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
 // ---------------------------------------------------------------------------
 // Recursive Node Dispatcher
 // ---------------------------------------------------------------------------
@@ -2848,6 +3831,16 @@ export const RenderGraphicNode: React.FC<{
       return <RoughMarkView props={props} nodeId={id} />;
     case 'CropMarks':
       return <CropMarksView props={props} nodeId={id} />;
+    case 'TextureOverlay':
+      return <TextureOverlayView props={props} nodeId={id} />;
+    case 'TapeStrip':
+      return <TapeStripView props={props} nodeId={id} />;
+    case 'CrosshairHUD':
+      return <CrosshairHUDView props={props} nodeId={id} />;
+    case 'MarqueeBand':
+      return <MarqueeBandView props={props} nodeId={id} />;
+    case 'PolaroidCard':
+      return <PolaroidCardView props={props} nodeId={id} />;
     case 'LogoLockup':
       return <LogoLockupView props={props} nodeId={id} />;
     default:
@@ -2920,9 +3913,16 @@ const CanvasView: React.FC<{
   const cropMarks = children.filter(
     (c) => unwrapAdjust(c).typeName === 'CropMarks'
   );
-  const flowChildren = children.filter(
-    (c) => unwrapAdjust(c).typeName !== 'CropMarks'
+  const textureOverlays = children.filter(
+    (c) => unwrapAdjust(c).typeName === 'TextureOverlay'
   );
+  const hudOverlays = children.filter(
+    (c) => unwrapAdjust(c).typeName === 'CrosshairHUD'
+  );
+  const flowChildren = children.filter((c) => {
+    const t = unwrapAdjust(c).typeName;
+    return t !== 'CropMarks' && t !== 'TextureOverlay' && t !== 'CrosshairHUD';
+  });
 
   const firstIsMeta =
     flowChildren.length > 0 &&
@@ -3164,6 +4164,16 @@ const CanvasView: React.FC<{
             : null}
         </div>
 
+        {/* Full-bleed print / film / paper-fold texture overlays */}
+        {textureOverlays.map((tex, idx) => (
+          <RenderGraphicNode key={nodeIdOf(tex) ?? `tex-${idx}`} node={tex} />
+        ))}
+
+        {/* Viewfinder / Targeting HUD overlays */}
+        {hudOverlays.map((hud, idx) => (
+          <RenderGraphicNode key={nodeIdOf(hud) ?? `hud-${idx}`} node={hud} />
+        ))}
+
         {/* Registration / Print Crop Marks */}
         {cropMarks.map((cm, idx) => (
           <RenderGraphicNode key={nodeIdOf(cm) ?? `crop-${idx}`} node={cm} />
@@ -3252,13 +4262,17 @@ export const EgakuCanvas: React.FC<EgakuCanvasProps> = ({
     const update = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 || rect.height > 0) {
-        setBoxSize({ w: rect.width, h: rect.height });
+        setBoxSize((prev) =>
+          Math.abs(prev.w - rect.width) <= 0.5 && Math.abs(prev.h - rect.height) <= 0.5
+            ? prev
+            : { w: rect.width, h: rect.height }
+        );
       }
     };
 
     update();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(update);
+    const ro = createDeferredResizeObserver(update);
+    if (!ro) return;
     ro.observe(el);
     return () => ro.disconnect();
   }, [fitMode, spec.width, spec.height]);

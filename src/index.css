@@ -336,11 +336,20 @@ input[type="range"].egaku-range::-moz-range-thumb {
   opacity: 0.94;
 }
 
-/* Experimental pasted-poster canvas wall (hero preview) */
+/* Experimental pasted-poster canvas wall (hero preview) — GPU-isolated for zero mouse lag */
 .egaku-canvas-poster {
   background-color: var(--surface);
   border: 1px solid var(--line);
   padding: 4px;
+  contain: layout paint style;
+  transform: rotate(var(--poster-rot, 0deg)) translate3d(0, 0, 0);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+  backface-visibility: hidden;
+}
+
+.egaku-canvas-poster:hover {
+  transform: rotate(0deg) translate3d(0, -6px, 0) scale(1.06);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
 .egaku-canvas-tape {
@@ -359,48 +368,42 @@ html.dark .egaku-canvas-tape {
   border-color: rgba(255, 255, 255, 0.12);
 }
 
-/* Smooth living canvas motion — subtle floating drift + entrance, zero shadows */
+/* Smooth living canvas motion — calm vertical float + crisp entrance + single-card hover lift */
 @keyframes egaku-poster-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.95);
+    scale: 0.95;
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    scale: 1;
   }
 }
 
 @keyframes egaku-float-a {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
+    transform: translate3d(0, 0, 0);
   }
-  33% {
-    transform: translate3d(7px, -11px, 0) rotate(1.1deg);
-  }
-  66% {
-    transform: translate3d(-6px, 8px, 0) rotate(-0.9deg);
+  50% {
+    transform: translate3d(0, -7px, 0);
   }
 }
 
 @keyframes egaku-float-b {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
+    transform: translate3d(0, 0, 0);
   }
-  40% {
-    transform: translate3d(-9px, -8px, 0) rotate(-1.3deg);
-  }
-  75% {
-    transform: translate3d(8px, 10px, 0) rotate(1deg);
+  50% {
+    transform: translate3d(0, 7px, 0);
   }
 }
 
 @keyframes egaku-float-c {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(5px, 12px, 0) rotate(1.4deg);
+    transform: translate3d(0, -5px, 0);
   }
 }
 
@@ -415,28 +418,25 @@ html.dark .egaku-canvas-tape {
   }
 }
 
-.egaku-poster-motion-wrap {
-  will-change: transform;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+.egaku-poster-enter.egaku-drift-a {
+  animation-name: egaku-poster-enter, egaku-float-a;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-in-out;
+  animation-iteration-count: 1, infinite;
+  animation-fill-mode: backwards, both;
 }
 
-.egaku-poster-enter {
-  animation: egaku-poster-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+.egaku-poster-enter.egaku-drift-b {
+  animation-name: egaku-poster-enter, egaku-float-b;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-in-out;
+  animation-iteration-count: 1, infinite;
+  animation-fill-mode: backwards, both;
 }
 
-.egaku-drift-a {
-  animation: egaku-float-a 12s ease-in-out infinite;
-  will-change: transform;
-}
-
-.egaku-drift-b {
-  animation: egaku-float-b 15s ease-in-out infinite;
-  will-change: transform;
-}
-
-.egaku-drift-c {
-  animation: egaku-float-c 13.5s ease-in-out infinite;
-  will-change: transform;
+.egaku-poster-enter.egaku-drift-c {
+  animation-name: egaku-poster-enter, egaku-float-c;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-in-out;
+  animation-iteration-count: 1, infinite;
+  animation-fill-mode: backwards, both;
 }
 
 .egaku-hero-enter {
@@ -444,15 +444,18 @@ html.dark .egaku-canvas-tape {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .egaku-poster-motion-wrap {
+  .egaku-canvas-poster {
     transition: none;
+  }
+  .egaku-canvas-poster:hover {
+    transform: rotate(var(--poster-rot, 0deg));
   }
   .egaku-poster-enter,
   .egaku-drift-a,
   .egaku-drift-b,
   .egaku-drift-c,
   .egaku-hero-enter {
-    animation: none;
+    animation: none !important;
     transform: none;
   }
 }
