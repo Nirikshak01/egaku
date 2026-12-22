@@ -30,14 +30,14 @@ export const FONT_METRICS: Record<EgakuFont, FontMetricToken> = {
     uppercaseDefault: true,
   },
   serif: {
-    fontFamily: '"Instrument Serif", Georgia, "Times New Roman", serif',
+    fontFamily: '"Instrument Serif", "Noto Sans Devanagari", Georgia, "Times New Roman", serif',
     lineHeight: 1.16,
     letterSpacing: '0em',
     weight: 400,
     uppercaseDefault: false,
   },
   grotesk: {
-    fontFamily: '"Space Grotesk", "Helvetica Neue", Arial, sans-serif',
+    fontFamily: '"Space Grotesk", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif',
     lineHeight: 1.16,
     letterSpacing: '0em',
     weight: 700,
@@ -65,7 +65,7 @@ export const FONT_METRICS: Record<EgakuFont, FontMetricToken> = {
     uppercaseDefault: true,
   },
   playfair: {
-    fontFamily: '"Playfair Display", "Instrument Serif", Georgia, serif',
+    fontFamily: '"Playfair Display", "Instrument Serif", "Noto Sans Devanagari", Georgia, serif',
     lineHeight: 1.14,
     letterSpacing: '0em',
     weight: 700,
@@ -84,6 +84,34 @@ export const FONT_METRICS: Record<EgakuFont, FontMetricToken> = {
     letterSpacing: '-0.01em',
     weight: 700,
     uppercaseDefault: true,
+  },
+  dela: {
+    fontFamily: '"Dela Gothic One", "Noto Sans JP", "Anton", sans-serif',
+    lineHeight: 1.08,
+    letterSpacing: '0.01em',
+    weight: 400,
+    uppercaseDefault: true,
+  },
+  oswald: {
+    fontFamily: '"Oswald", "Bebas Neue", "Arial Narrow", sans-serif',
+    lineHeight: 1.08,
+    letterSpacing: '0.02em',
+    weight: 700,
+    uppercaseDefault: true,
+  },
+  dmserif: {
+    fontFamily: '"DM Serif Display", "Playfair Display", "Noto Sans Devanagari", Georgia, serif',
+    lineHeight: 1.1,
+    letterSpacing: '0em',
+    weight: 400,
+    uppercaseDefault: false,
+  },
+  bricolage: {
+    fontFamily: '"Bricolage Grotesque", "Space Grotesk", "Noto Sans Devanagari", sans-serif',
+    lineHeight: 1.12,
+    letterSpacing: '-0.01em',
+    weight: 800,
+    uppercaseDefault: false,
   },
 };
 

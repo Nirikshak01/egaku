@@ -34,6 +34,7 @@ export interface LintElementInput {
   rect: RectLike;
   isText: boolean;
   inLayeredStage?: boolean;
+  isDecorativeBackdrop?: boolean;
 }
 
 export interface LayoutLintInput {
@@ -178,8 +179,9 @@ export function detectLayoutIssues(input: LayoutLintInput): LintIssue[] {
   if (vw <= 0 || vh <= 0) return issues;
   const tolerance = Math.max(4, Math.min(vw, vh) * 0.004);
 
-  // 1. Overflow beyond artboard bounds
+  // 1. Overflow beyond artboard bounds (skip intentionally stage-clipped decorative backdrops)
   for (const el of elements) {
+    if (el.isDecorativeBackdrop) continue;
     if (isOverflow(el.rect, vw, vh, tolerance)) {
       const overflowLeft = Math.max(0, -el.rect.left);
       const overflowTop = Math.max(0, -el.rect.top);
@@ -278,6 +280,12 @@ const TEXT_NODE_TYPES = new Set([
   'StickerBadge',
 ]);
 
+const DECORATIVE_BACKDROP_TYPES = new Set([
+  'GeoShape',
+  'AuraMesh',
+  'KineticRepeat',
+]);
+
 function resolveBackgroundColor(el: HTMLElement, artboard: HTMLElement): RgbColor {
   let current: HTMLElement | null = el;
   while (current && current !== artboard.parentElement) {
@@ -314,7 +322,17 @@ export function lintRenderedArtboard(artboard: HTMLElement): LintIssue[] {
   for (const el of rawNodes) {
     const nodeId = el.getAttribute('data-node-id');
     const nodeType = el.getAttribute('data-node-type') ?? '';
-    if (!nodeId || nodeId === 'root' || nodeType === 'Canvas') continue;
+    if (
+      !nodeId ||
+      nodeId === 'root' ||
+      nodeType === 'Canvas' ||
+      nodeType === 'Adjust' ||
+      nodeType === 'TextureOverlay' ||
+      nodeType === 'TapeStrip' ||
+      nodeType === 'CrosshairHUD'
+    ) {
+      continue;
+    }
     const style = getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
       continue;
@@ -329,7 +347,9 @@ export function lintRenderedArtboard(artboard: HTMLElement): LintIssue[] {
     };
     const isText = TEXT_NODE_TYPES.has(nodeType);
     const inLayeredStage = Boolean(el.closest('[data-node-type="LayeredStage"]'));
-    elements.push({ nodeId, nodeType, rect, isText, inLayeredStage });
+    const isDecorativeBackdrop =
+      inLayeredStage && DECORATIVE_BACKDROP_TYPES.has(nodeType);
+    elements.push({ nodeId, nodeType, rect, isText, inLayeredStage, isDecorativeBackdrop });
     if (isText) {
       // DisplayType applies its typography/color to an inner text element, so
       // the outer data-node-id wrapper only inherits the Canvas ink color.

@@ -107,9 +107,9 @@ footBar = MetaStrip("ALL RIGHTS RESERVED", "MADE IN JAPAN", "BH-2026-LP", true, 
 visorStage = LayeredStage(topPortrait, redBandBack, bottomContent)
 topPortrait = Adjust(visorPhoto, 0, -18, 1, 0.66, 0, 1)
 visorPhoto = PhotoFrame("/src/assets/images/cinema_noir_portrait_1797496029023.jpg", "cover", "crimson-noir", "rect", 1.38, null)
-redBandBack = Adjust(redBlock, 0, 31, 1.04, 0.42, 0, 2)
+redBandBack = Adjust(redBlock, 0, 29, 1.04, 0.44, 0, 2)
 redBlock = GeoShape("checker", "#FF2A1F", "#FF2A1F", 1, "normal")
-bottomContent = Adjust(clubBlock, 0, 30, 0.94, 0.36, 0, 3)
+bottomContent = Adjust(clubBlock, 0, 29, 0.94, 0.36, 0, 3)
 clubBlock = EditorialGrid(1, 2, "tight", null, [clubHead, lineupRow])
 clubHead = DisplayType("TECHNO KOBIET", "unbounded", "xl", "solid", "#0B1618", "normal", "left")
 lineupRow = EditorialGrid(2, 1, "tight", "#0B161844", [djTable, clubCode])
@@ -132,5 +132,95 @@ botanicShot = PhotoFrame("/src/assets/images/botanical_still_life_1797496026477.
 raveStamp = Adjust(stampArc, 24, -22, 0.86, 0.86, -12, 3)
 stampArc = ArcText("LIVE 23:00 — 06:00 · ACID RAVE · ", "circle", "mono", "md", "#FF3B5C", "0.14em", 0)
 venueSpecs = SpecTable(["HALL | B2 FOUNDRY", "BPM | 138–152", "ENTRY | €18", "SOUND | FUNKTION-ONE"], "specs", 2, "#B6FF0044", "#FFFFFF")`,
+  },
+  {
+    id: 'sub-level',
+    title: 'Sub Level',
+    category: 'vinyl',
+    styleTag: 'Music / Techno Flyer',
+    format: 'poster-4x5',
+    description: 'Gritty underground warehouse rave flyer featuring an acid-green laser cutting thick smoke, Unbounded headline, Japanese kanji, barcode, and grunge overlay.',
+    program: `root = Canvas("poster-4x5", "#070707", "#EDEDED", "#B6FF2E", 0.34, "none", "editorial", [topMeta, raveFrame, raveRow, footBar, tex])
+topMeta = MetaStrip("23:00 TILL SUNRISE", "140 BPM", "地下", true, true, "#B6FF2E")
+raveFrame = PhotoFrame("/src/assets/images/a16_sub_level_1797848553497.jpg", "cover", "acid-obsidian", "rect", 1.15, null, 50, 48, 1.02, false, "top", 0.42, 0.32, "normal")
+raveRow = EditorialGrid(2, 1, "tight", null, [subTitle, subJp])
+subTitle = DisplayType("SUB//LEVEL", "unbounded", "lg", "solid", "#EDEDED", "normal", "left")
+subJp = DisplayType("地下", "jp", "lg", "solid", "#B6FF2E", "normal", "right")
+footBar = BarcodeTag("SL-140-B2", "23:00 TILL SUNRISE // 140 BPM", "#B6FF2E", "horizontal")
+tex = TextureOverlay("grunge", 0.18, "#B6FF2E", "screen")`,
+  },
+  {
+    id: 'botanical-circuit',
+    title: 'Botanical Circuit',
+    category: 'vinyl',
+    styleTag: 'Vinyl / Riso Acid Yellow',
+    format: 'square-1x1',
+    description: 'Surreal square vinyl sleeve of an overgrown vintage analog synthesizer on acid yellow with curved ArcText, Syne title, hot-pink sticker, and riso speckle.',
+    program: `root = Canvas("square-1x1", "#E6E22E", "#14241A", "#FF3D81", 0.22, "none", "none", [vinylStage, tex])
+vinylStage = LayeredStage(synthPhoto, arcOverlay, frontRow)
+synthPhoto = PhotoFrame("/src/assets/images/a17_botanical_circuit_1797848553181.jpg", "cover", "none", "rect", 1.08, null, 50, 50, 1.02, false, "bottom", 0.44, 0.18, "normal")
+arcOverlay = Adjust(ringType, -28, -28, 0.72, 0.72, -14, 2)
+ringType = ArcText("BOTANICAL CIRCUIT · SIDE A · 33⅓ · ", "circle", "mono", "sm", "#14241A", "0.14em", 0)
+frontRow = EditorialGrid(2, 1, "tight", null, [overCopy, sideSticker])
+overCopy = EditorialGrid(1, 2, "none", null, [overTitle, sideMeta])
+overTitle = DisplayType("OVERGROWN", "syne", "xl", "solid", "#E6E22E", "normal", "left")
+sideMeta = EditorialCopy("Side A — 33⅓ RPM", 1, false, "xs", "#FFFFFF", true)
+sideSticker = StickerBadge("SIDE A", "33⅓ RPM", "pill", "#FF3D81", "#FFFFFF", -6)
+tex = TextureOverlay("riso-speckle", 0.16, "#14241A", "multiply")`,
+  },
+  {
+    id: 'brass-midnight-jazz',
+    title: 'Brass At Midnight',
+    category: 'vinyl',
+    styleTag: 'Music / Jazz Session',
+    format: 'poster-2x3',
+    description: 'Low-key warm amber jazz club photograph featuring brass saxophone and upright bass beneath bold DM Serif Display headline and live-date marquee.',
+    program: `root = Canvas("poster-2x3", "#0B0806", "#F7EBD5", "#D98A36", 0.22, "none", "none", [jazzStage, tex])
+jazzStage = LayeredStage(jazzPhoto, jazzOverlay, null)
+jazzPhoto = PhotoFrame("/src/assets/images/v22_jazz_brass_duo_1797852246000.jpg", "cover", "none", "rect", 1.12, null, 50, 56, 1.02, false, "top", 0.62, 0.3, "normal")
+jazzOverlay = EditorialGrid(1, 3, "tight", null, [topDate, heroHead, botBand])
+topDate = MetaStrip("BLUE NOTE CELLAR", "FRI 24 OCT", "DOORS 21:00", false, true, "#D98A36")
+heroHead = EditorialGrid(1, 2, "none", null, [jazzTitle, jazzSub])
+jazzTitle = DisplayType("BLUE BRASS", "dmserif", "giant", "solid", "#F7EBD5", "normal", "left")
+jazzSub = DisplayType("Late quartet sessions in warm mono.", "dmserif", "md", "italic-serif", "#E8B878", "normal", "left")
+botBand = MarqueeBand("LIVE RECORDING · TWO SETS ONLY", "oswald", "#D98A36", "#0B0806", "◆", 0, "sm")
+tex = TextureOverlay("dust", 0.16, "#F7EBD5", "screen")`,
+  },
+  {
+    id: 'brick-club-live',
+    title: 'Brick Club Live',
+    category: 'vinyl',
+    styleTag: 'Music / Concert Flyer',
+    format: 'poster-4x5',
+    description: 'Intimate golden-backlit indie guitarist concert flyer anchored by Dela Gothic One title, set-time SpecTable, and angled MarqueeBand ticket ribbon.',
+    program: `root = Canvas("poster-4x5", "#120D0A", "#FFF4E6", "#F59E0B", 0.2, "none", "none", [clubStage, tex])
+clubStage = LayeredStage(guitarPhoto, clubOverlay, null)
+guitarPhoto = PhotoFrame("/src/assets/images/v22_guitar_club_live_1797852149671.jpg", "cover", "none", "rect", 1.1, null, 52, 42, 1.02, false, "bottom", 0.76, 0.26, "normal")
+clubOverlay = EditorialGrid(1, 3, "tight", null, [topMeta, botStack, ticketBand])
+topMeta = MetaStrip("UNDERGROUND STAGE", "SAT 08 NOV", "20:00", false, true, "#F59E0B")
+botStack = EditorialGrid(2, 1, "tight", null, [showTitle, lineSpecs])
+showTitle = DisplayType("LIVE SET", "dela", "xl", "solid", "#FFF4E6", "normal", "left")
+lineSpecs = SpecTable(["20:30 | STATIC ECHO", "21:45 | AMBER WIRE", "ENTRY | $18 DOOR"], "tracklist", 1, "#F59E0B55", "#FFF4E6")
+ticketBand = MarqueeBand("LIMITED STANDING ROOM", "oswald", "#F59E0B", "#120D0A", "★", -2, "sm")
+tex = TextureOverlay("grunge", 0.14, "#FFF4E6", "screen")`,
+  },
+  {
+    id: 'portra-sky-sleeve',
+    title: 'Skyline Signals LP',
+    category: 'vinyl',
+    styleTag: 'Vinyl / Retro Indie Cover',
+    format: 'square-1x1',
+    description: 'Dreamy blush-and-powder-blue Kodak Portra cloud cover crossed by silhouetted power lines, pinned with a pastel TapeStrip and Bricolage wordmark.',
+    program: `root = Canvas("square-1x1", "#E9D9D7", "#1F2A3A", "#C85A48", 0.22, "subtle", "none", [lpStage, tex])
+lpStage = LayeredStage(skyPhoto, lpOverlay, null)
+skyPhoto = PhotoFrame("/src/assets/images/v22_retro_clouds_cable_1797852308723.jpg", "cover", "none", "rect", 1.08, null, 50, 50, 1.02, false, "top", 0.34, 0.12, "normal")
+lpOverlay = EditorialGrid(1, 3, "tight", null, [topMeta, tapeFloat, botWord])
+topMeta = MetaStrip("SIDE A / 33⅓ RPM", "LP-014", "1998", false, true, "#1F2A3A")
+tapeFloat = Adjust(tapeEl, -30, -8, 0.44, 1, -11, 3)
+tapeEl = TapeStrip("washi", "#FFFFFF", -8, "sm", "STEREO")
+botWord = EditorialGrid(1, 2, "none", null, [lpHead, lpSub])
+lpHead = DisplayType("retro sky", "bricolage", "giant", "solid", "#1F2A3A", "normal", "left")
+lpSub = DisplayType("Power lines at five o'clock.", "dmserif", "md", "italic-serif", "#1F2A3A", "normal", "left")
+tex = TextureOverlay("dust", 0.14, "#1F2A3A", "multiply")`,
   },
 ];

@@ -146,4 +146,43 @@ approvedStamp = Adjust(stampBadge, 22, -6, 1, 1, -14, 2)
 stampBadge = StickerBadge("APPROVED", "STUDIO QA", "stamp", "#DC2626", "#F8F8F4", -8)
 receiptFoot = MetaStrip("KEEP FOR ARCHIVE", "COPY 01/01", "EGAKU.STUDIO", true, false, "#111111")`,
   },
+  {
+    id: 'form-follows-noise',
+    title: 'Form Follows Noise',
+    category: 'kinetic',
+    styleTag: 'Kinetic / Bauhaus Exhibition',
+    format: 'poster-2x3',
+    description: 'Strict Swiss Bauhaus screenprint poster pairing stretched hollow Unbounded NOISE type with primary geometry, Japanese exhibition label, ArcText, and riso speckle.',
+    program: `root = Canvas("poster-2x3", "#F0EBDF", "#111111", "#E63222", 0.2, "none", "editorial", [topMeta, noiseRow, bauhausPlate, footRow, crops, tex])
+topMeta = MetaStrip("HALL 3", "EXHIBITION OF MOVING TYPE", "展覧会", true, true, "#111111")
+noiseRow = EditorialGrid(2, 1, "tight", null, [noiseTitle, noiseArc])
+noiseTitle = DisplayType("NOISE", "unbounded", "giant", "hollow", "#E63222", "normal", "left")
+noiseArc = ArcText("MOVING TYPE · HALL 3 · 展覧会 · ", "circle", "mono", "sm", "#111111", "0.14em", -10)
+bauhausPlate = PhotoFrame("/src/assets/images/a20_form_follows_noise_1797848553787.jpg", "cover", "none", "rect", 1.06, null, 50, 50, 1.08, false, "none", 0, 0.08, "multiply")
+footRow = EditorialGrid(2, 1, "tight", null, [exhCopy, jpTag])
+exhCopy = EditorialCopy("Exhibition of moving type / Hall 3", 1, false, "sm", "#111111", false)
+jpTag = DisplayType("展覧会", "jp", "lg", "solid", "#E63222", "normal", "right")
+crops = CropMarks("cmyk", "#111111")
+tex = TextureOverlay("riso-speckle", 0.14, "#111111", "multiply")`,
+  },
+  {
+    id: 'rangefinder-field-note',
+    title: 'Field Note 35mm',
+    category: 'kinetic',
+    styleTag: 'Kinetic / Analog HUD',
+    format: 'poster-4x5',
+    description: 'Sunlit matte olive-grey linen flat-lay of a classic black rangefinder camera framed with viewfinder HUD corners, bold Oswald headline, and taped shutter note.',
+    program: `root = Canvas("poster-4x5", "#5C6051", "#F5F2E9", "#EAB308", 0.18, "none", "none", [camStage, hud, tex])
+camStage = LayeredStage(camPhoto, camOverlay, null)
+camPhoto = PhotoFrame("/src/assets/images/v22_vintage_camera_top_1797852301073.jpg", "cover", "none", "rect", 1.08, null, 50, 48, 1.02, false, "bottom", 0.62, 0.2, "normal")
+camOverlay = EditorialGrid(1, 3, "tight", null, [topBand, tapeChip, botStack])
+topBand = MetaStrip("OPTICS ARCHIVE", "35MM F/2", "MANUAL FOCUS", false, true, "#F5F2E9")
+tapeChip = Adjust(tapeEl, -28, -4, 0.44, 1, -8, 3)
+tapeEl = TapeStrip("masking", "#EAB308", -6, "sm", "EXP 36")
+botStack = EditorialGrid(1, 2, "tight", null, [camTitle, camBand])
+camTitle = DisplayType("FRAME IT RIGHT", "oswald", "giant", "solid", "#F5F2E9", "normal", "left")
+camBand = MarqueeBand("ANALOG DISCIPLINE · NO PRESETS", "dela", "#EAB308", "#171717", "●", 0, "sm")
+hud = CrosshairHUD("viewfinder", "#F5F2E988", "F/2.0 · 1/500", "35MM", 2)
+tex = TextureOverlay("paper-fold", 0.14, "#171717", "multiply")`,
+  },
 ];

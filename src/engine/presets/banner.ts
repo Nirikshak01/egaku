@@ -91,4 +91,39 @@ rightPhotoCol = PhotoFrame("/src/assets/images/studio_desk_wide_1797496028226.jp
 arrowOverlay = Adjust(whiteArrow, 4, 4, 0.42, 0.42, -12, 3)
 whiteArrow = RoughMark("arrow", "#FFFFFF", 5)`,
   },
+  {
+    id: 'midnight-coupe',
+    title: 'Midnight Coupe',
+    category: 'banner',
+    styleTag: 'Automotive / Synthwave 16:9',
+    format: 'thumb-16x9',
+    description: 'Widescreen 1980s wedge concept coupe gliding across a dusk highway with chromatic finish, Syne headline, Japanese night-drive caption, and film dust.',
+    program: `root = Canvas("thumb-16x9", "#14122B", "#F6E7D0", "#FF6B35", 0.3, "none", "none", [driveStage, tex])
+driveStage = LayeredStage(highwayShot, driveOverlay, null)
+highwayShot = PhotoFrame("/src/assets/images/a09_midnight_coupe_1797848323305.jpg", "cover", "chromatic", "rect", 1.12, null, 50, 56, 1.02, false, "bottom", 0.68, 0.28, "normal")
+driveOverlay = EditorialGrid(1, 2, "tight", null, [topBar, bottomRow])
+topBar = MetaStrip("SIDE B", "02:14 AM", "ELEVATED HIGHWAY", false, false, "#F6E7D0")
+bottomRow = EditorialGrid(2, 1, "tight", null, [driveTitle, jpDrive])
+driveTitle = DisplayType("NIGHT DRIVE", "syne", "xl", "solid", "#F6E7D0", "normal", "left")
+jpDrive = DisplayType("深夜ドライブ", "jp", "lg", "solid", "#FF6B35", "normal", "right")
+tex = TextureOverlay("dust", 0.18, "#F6E7D0", "screen")`,
+  },
+  {
+    id: 'late-shift-studio',
+    title: 'Late Shift Studio',
+    category: 'banner',
+    styleTag: 'Banner / Creator Desk 16:9',
+    format: 'thumb-16x9',
+    description: 'Moody 16:9 widescreen walnut desk illuminated by a warm brass lamp, paired with crisp Bricolage Grotesque headline and quiet amber studio badge.',
+    program: `root = Canvas("thumb-16x9", "#0D0E10", "#F7F3EA", "#D9A154", 0.14, "none", "none", [deskStage, tex])
+deskStage = LayeredStage(deskPhoto, deskOverlay, null)
+deskPhoto = PhotoFrame("/src/assets/images/v22_minimal_desk_night_1797852304444.jpg", "cover", "none", "rect", 1.08, null, 62, 54, 1.02, false, "left", 0.72, 0.24, "normal")
+deskOverlay = EditorialGrid(1, 3, "tight", null, [topBar, heroCol, botTicker])
+topBar = MetaStrip("DESIGN PROCESS // EP. 19", "01:42 AM", "RAW WORKFLOW", false, true, "#D9A154")
+heroCol = EditorialGrid(1, 2, "tight", null, [deskHead, deskSub])
+deskHead = DisplayType("BUILD AFTER DARK", "bricolage", "xl", "solid", "#F7F3EA", "normal", "left")
+deskSub = DisplayType("Notes from a quiet desk and a warm lamp.", "dmserif", "md", "italic-serif", "#E7D5BA", "normal", "left")
+botTicker = MarqueeBand("SKETCH · SYSTEM · SHIP", "oswald", "#D9A154", "#0D0E10", "◆", 0, "sm")
+tex = TextureOverlay("dust", 0.12, "#F7F3EA", "screen")`,
+  },
 ];

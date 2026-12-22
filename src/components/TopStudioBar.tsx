@@ -191,10 +191,10 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
           <PanelLeft className="w-4 h-4" />
         </button>
 
-        <div className="flex items-center gap-1.5 pl-1.5 sm:pl-2 ml-0.5 border-l border-[var(--line)] min-w-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 pl-1.5 sm:pl-2 ml-0.5 border-l border-[var(--line)] min-w-0">
           <label
             htmlFor="studio-format-select"
-            className="text-xs font-medium text-[var(--muted)] whitespace-nowrap"
+            className="text-[11px] sm:text-xs font-medium text-[var(--muted)] whitespace-nowrap"
           >
             Format
           </label>
@@ -204,7 +204,7 @@ export const TopStudioBar: React.FC<TopStudioBarProps> = ({
             data-testid="format-select"
             value={activeFormat}
             onChange={(e) => onSelectFormat(e.target.value as CanvasFormat)}
-            className="w-[112px] sm:w-[132px] px-2 py-1.5 text-xs font-medium bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--muted)] focus:border-[var(--accent)] focus:outline-none cursor-pointer truncate"
+            className="w-[94px] sm:w-[132px] px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs font-medium bg-[var(--wall)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--muted)] focus:border-[var(--accent)] focus:outline-none cursor-pointer truncate"
           >
             {(Object.keys(FORMAT_SPECS) as CanvasFormat[]).map((fmt) => (
               <option key={fmt} value={fmt}>

@@ -29,7 +29,11 @@ export type EgakuFont =
   | 'bebas'
   | 'playfair'
   | 'script'
-  | 'unbounded';
+  | 'unbounded'
+  | 'dela'
+  | 'oswald'
+  | 'dmserif'
+  | 'bricolage';
 
 export type PresetCategory =
   | 'cinema'

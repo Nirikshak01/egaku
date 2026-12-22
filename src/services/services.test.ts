@@ -39,12 +39,15 @@ import {
   researchWithMonid,
 } from './monid';
 import {
+  buildSearchQueryCandidates,
   clearPhotoQueryCache,
   clearPublicSearchCache,
   buildWallhavenReaderUrl,
   clearWallhavenCache,
+  compactImageSearchQuery,
   derivePublicSearchQuery,
   extractWallhavenPayload,
+  inferWallhavenCategories,
   isSafeImageUrl,
   mapUnsplashResponse,
   mapWallhavenResponse,
@@ -369,6 +372,18 @@ test('Public fallback query derivation strips prompt filler but keeps subject ke
   );
   assert.equal(derivePublicSearchQuery('poster'), 'poster');
   assert.equal(derivePublicSearchQuery(''), '');
+  assert.equal(
+    compactImageSearchQuery('moody shadow silhouette portrait cinematic black background'),
+    'shadow silhouette'
+  );
+  const candidates = buildSearchQueryCandidates(
+    'moody shadow silhouette portrait cinematic black background'
+  );
+  assert.equal(candidates[0], 'shadow silhouette');
+  assert.ok(candidates.includes('portrait'));
+  assert.equal(inferWallhavenCategories('anime neon city'), '010');
+  assert.equal(inferWallhavenCategories('silhouette portrait', 'wallhaven'), '111');
+  assert.equal(inferWallhavenCategories('sports car'), '101');
 });
 
 test('Wallhaven reader URL enforces SFW/purity/category/orientation defaults without API keys', () => {
@@ -615,8 +630,8 @@ test('Schema introspection derives inspector fields from Zod component schemas',
 
 
 
-test('Sprint 2B + Phase B presets: 64 recipes with >=3 real Wallhaven anime posters and credits', () => {
-  assert.equal(EGAKU_PRESETS.length, 64);
+test('Sprint 2B + Phase B + Phase 4 + v2.2 presets: 106 recipes with >=3 real Wallhaven anime posters and credits', () => {
+  assert.equal(EGAKU_PRESETS.length, 106);
   const animePresets = EGAKU_PRESETS.filter(
     (p) => p.id.startsWith('anime-') && p.program.includes('https://w.wallhaven.cc/full/')
   );
@@ -629,14 +644,19 @@ test('Sprint 2B + Phase B presets: 64 recipes with >=3 real Wallhaven anime post
     'each anime recipe should preserve its source credit URL'
   );
   const ids = new Set(EGAKU_PRESETS.map((p) => p.id));
-  assert.equal(ids.size, 64);
+  assert.equal(ids.size, 106);
 });
 
 test('PhotoFrame cutout prop is schema-backed, serializable, and preserves existing props', () => {
   const fields = getComponentFields('PhotoFrame');
   assert.ok(fields.some((f) => f.name === 'cutout' && f.kind === 'boolean'));
-  const lastField = fields[fields.length - 1];
-  assert.equal(lastField.name, 'cutout', 'cutout must be the final optional prop for positional stability');
+  const cutoutIdx = fields.findIndex((f) => f.name === 'cutout');
+  assert.equal(cutoutIdx, 9, 'cutout must remain at positional index 9 for backwards compatibility');
+  assert.deepEqual(
+    fields.slice(cutoutIdx).map((f) => f.name),
+    ['cutout', 'scrim', 'scrimOpacity', 'vignette', 'blendMode'],
+    'Phase 3 PhotoFrame visual props must follow cutout without shifting earlier slots'
+  );
 
   const preset = EGAKU_PRESETS.find((p) => p.id === 'anime-arch-cover')!;
   const root = parseEgakuProgram(preset.program).root!;
@@ -1141,4 +1161,21 @@ test('Background removal uses Apache-2.0 ModNet and fetches https images directl
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('validateOpenUIProgram catches unbalanced brackets and normalizes broken post-equals newlines', () => {
+  const brokenBrackets = `root = Canvas("poster-2x3", "#F6F5F0", "#111111", "#FF4D00", 0.08, "none", "editorial", [hero
+hero = DisplayType("WIN", "unbounded", "xl", "solid", "#111111", "normal", "left")`;
+  const resBroken = validateOpenUIProgram(brokenBrackets);
+  assert.equal(resBroken.valid, false);
+  assert.ok(
+    resBroken.diagnostics.some((d) => /unbalanced/i.test(d)),
+    `Expected unbalanced delimiter diagnostic, got: ${JSON.stringify(resBroken.diagnostics)}`
+  );
+
+  const wrappedAssign = `root = Canvas("poster-2x3", "#F6F5F0", "#111111", "#FF4D00", 0.08, "none", "editorial", [hero])
+hero =
+DisplayType("WIN", "unbounded", "xl", "solid", "#111111", "normal", "left")`;
+  const resWrapped = validateOpenUIProgram(wrappedAssign);
+  assert.equal(resWrapped.valid, true, JSON.stringify(resWrapped.diagnostics));
 });

@@ -9,6 +9,9 @@ import {
 } from 'lucide-react';
 import type { CanvasFormat } from '../engine/types';
 import {
+  buildSearchQueryCandidates,
+  compactImageSearchQuery,
+  inferWallhavenCategories,
   isSafeImageUrl,
   searchOpenverseImages,
   searchUnsplashImages,
@@ -49,11 +52,12 @@ export const ImageDrawer: React.FC<ImageDrawerProps> = ({
   onOpenSettings,
 }) => {
   const [tab, setTab] = useState<ImageTab>('wallhaven');
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState(() => compactImageSearchQuery(initialQuery));
   const [items, setItems] = useState<PublicAssetItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchedQuery, setSearchedQuery] = useState('');
+  const [broadenedFrom, setBroadenedFrom] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [urlValue, setUrlValue] = useState('');
   const [urlError, setUrlError] = useState<string | null>(null);
@@ -74,26 +78,44 @@ export const ImageDrawer: React.FC<ImageDrawerProps> = ({
       const seq = ++requestSeqRef.current;
       setLoading(true);
       setError(null);
+      setBroadenedFrom(null);
       try {
-        let result: PublicAssetItem[] = [];
-        const q = rawQuery.trim();
-        if (activeTab === 'wallhaven') {
-          result = await searchWallhavenImages(q || 'anime illustration', {
-            orientation,
-          });
-        } else if (activeTab === 'unsplash') {
-          result = await searchUnsplashImages(q || 'editorial architecture', {
-            orientation,
-            perPage: 12,
-          });
-        } else if (activeTab === 'openverse') {
-          result = await searchOpenverseImages(q || 'editorial architecture', 12);
-        } else {
-          result = await searchWikimediaImages(q || 'editorial architecture', 12);
+        const trimmed = rawQuery.trim();
+        const fallback = activeTab === 'wallhaven' ? 'anime illustration' : 'architecture';
+        const candidates = trimmed ? buildSearchQueryCandidates(trimmed) : [fallback];
+        const execute = async (term: string): Promise<PublicAssetItem[]> => {
+          if (activeTab === 'wallhaven') {
+            return searchWallhavenImages(term, {
+              orientation,
+              categories: inferWallhavenCategories(term, 'wallhaven'),
+            });
+          }
+          if (activeTab === 'unsplash') {
+            return searchUnsplashImages(term, { orientation, perPage: 12 });
+          }
+          if (activeTab === 'openverse') {
+            return searchOpenverseImages(term, 12);
+          }
+          return searchWikimediaImages(term, 12);
+        };
+
+        const primaryTerm = candidates[0] || trimmed || fallback;
+        let usedTerm = primaryTerm;
+        let result = await execute(primaryTerm);
+        if (result.length === 0 && candidates.length > 1) {
+          const nextTerm = candidates[1];
+          const retryResult = await execute(nextTerm);
+          if (retryResult.length > 0) {
+            result = retryResult;
+            usedTerm = nextTerm;
+          }
         }
         if (seq !== requestSeqRef.current) return;
         setItems(result);
-        setSearchedQuery(q);
+        setSearchedQuery(usedTerm);
+        if (trimmed && usedTerm.toLowerCase() !== trimmed.toLowerCase()) {
+          setBroadenedFrom(trimmed);
+        }
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         setItems([]);
@@ -249,13 +271,18 @@ export const ImageDrawer: React.FC<ImageDrawerProps> = ({
             </form>
             <p className="mt-1.5 text-[10px] text-[var(--muted)] leading-relaxed">
               {tab === 'wallhaven'
-                ? 'SFW results only (purity 100). Works without a key. Searches run in your browser from your IP via r.jina.ai; 20 requests/min limit.'
+                ? 'SFW results only (purity 100). Tip: use 1–2 short keywords like “silhouette portrait” or “tokyo street”. Searches run from your IP via r.jina.ai (20/min).'
                 : tab === 'unsplash'
                 ? 'Unsplash photography. Uses your free Access Key from API keys → Image sources; skipped when no key is set.'
                 : tab === 'openverse'
                 ? 'Openly licensed images from Openverse. Credit links are shown on each result.'
                 : 'Public-domain and freely licensed media from Wikimedia Commons.'}
             </p>
+            {broadenedFrom && items.length > 0 ? (
+              <p className="mt-1 text-[10px] text-[var(--accent)]">
+                Showing results for short keyword “{searchedQuery}”.
+              </p>
+            ) : null}
           </div>
         ) : null}
 

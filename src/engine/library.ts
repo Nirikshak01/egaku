@@ -22,6 +22,10 @@ const FontEnum = z.enum([
   'playfair',
   'script',
   'unbounded',
+  'dela',
+  'oswald',
+  'dmserif',
+  'bricolage',
 ]);
 
 const DuotoneEnum = z.enum([
@@ -120,7 +124,7 @@ export const MetaStrip = defineComponent({
 // ---------------------------------------------------------------------------
 export const PhotoFrame = defineComponent({
   name: 'PhotoFrame',
-  description: 'Smart image frame supporting URLs, query:<keywords>, duotone SVG filters, clip shapes, and in-browser background-removal cutouts (cutout=true).',
+  description: 'Smart image frame supporting URLs, query:<keywords>, duotone SVG filters, clip shapes, cutouts, gradient scrims, vignette, and CSS blend modes.',
   props: z.object({
     src: z.string(),
     fit: z.enum(['cover', 'contain']).optional(),
@@ -132,6 +136,23 @@ export const PhotoFrame = defineComponent({
     focalY: z.number().min(0).max(100).optional(),
     zoom: z.number().min(1).max(4).optional(),
     cutout: z.boolean().optional(),
+    scrim: z
+      .enum(['none', 'bottom', 'top', 'radial', 'left', 'right', 'duotone-fade'])
+      .optional(),
+    scrimOpacity: z.number().min(0).max(1).optional(),
+    vignette: z.number().min(0).max(1).optional(),
+    blendMode: z
+      .enum([
+        'normal',
+        'multiply',
+        'screen',
+        'overlay',
+        'lighten',
+        'darken',
+        'soft-light',
+        'difference',
+      ])
+      .optional(),
   }),
   component: () => null,
 });
@@ -252,6 +273,90 @@ export const CropMarks = defineComponent({
   component: () => null,
 });
 
+export const TextureOverlay = defineComponent({
+  name: 'TextureOverlay',
+  description:
+    'Full-bleed analog print and film texture overlay (paper-fold, grunge, dust, halftone-dots, scanlines, photocopy, riso-speckle) with blend mode and opacity.',
+  props: z.object({
+    kind: z.enum([
+      'paper-fold',
+      'grunge',
+      'dust',
+      'halftone-dots',
+      'scanlines',
+      'photocopy',
+      'riso-speckle',
+    ]),
+    opacity: z.number().min(0).max(1).optional(),
+    color: z.string().optional(),
+    blendMode: z
+      .enum(['multiply', 'screen', 'overlay', 'soft-light', 'darken', 'lighten'])
+      .optional(),
+  }),
+  component: () => null,
+});
+
+export const TapeStrip = defineComponent({
+  name: 'TapeStrip',
+  description:
+    'Torn translucent masking, scotch, washi, duct, or hazard tape strip used to pin photos, Polaroids, and zine collages.',
+  props: z.object({
+    style: z.enum(['masking', 'scotch', 'washi', 'duct', 'hazard']).optional(),
+    color: z.string().optional(),
+    rotate: z.number().min(-45).max(45).optional(),
+    width: z.enum(['sm', 'md', 'lg', 'full']).optional(),
+    label: z.string().optional(),
+  }),
+  component: () => null,
+});
+
+export const CrosshairHUD = defineComponent({
+  name: 'CrosshairHUD',
+  description:
+    'Anime/editorial camera viewfinder, targeting reticle, box bracket, or dot-grid HUD overlay with optional frame labels.',
+  props: z.object({
+    variant: z.enum(['box', 'crosshair', 'viewfinder', 'grid-dots']).optional(),
+    color: z.string().optional(),
+    label: z.string().optional(),
+    sublabel: z.string().optional(),
+    strokeWidth: z.number().min(1).max(6).optional(),
+  }),
+  component: () => null,
+});
+
+export const MarqueeBand = defineComponent({
+  name: 'MarqueeBand',
+  description:
+    'Full-width repeating ticker/ribbon banner for kinetic street, music, drop, and exhibition posters.',
+  props: z.object({
+    text: z.string(),
+    font: FontEnum.optional(),
+    bg: z.string().optional(),
+    color: z.string().optional(),
+    separator: z.string().optional(),
+    rotate: z.number().min(-25).max(25).optional(),
+    size: z.enum(['sm', 'md', 'lg']).optional(),
+  }),
+  component: () => null,
+});
+
+export const PolaroidCard = defineComponent({
+  name: 'PolaroidCard',
+  description:
+    'Authentic instant-film Polaroid photo card with thick bottom caption margin, optional tilt, duotone treatment, and handwritten/mono caption.',
+  props: z.object({
+    src: z.string(),
+    caption: z.string().optional(),
+    subcaption: z.string().optional(),
+    frameColor: z.string().optional(),
+    inkColor: z.string().optional(),
+    rotate: z.number().min(-30).max(30).optional(),
+    duotone: DuotoneEnum.optional(),
+    aspect: z.enum(['square', 'portrait', 'landscape']).optional(),
+  }),
+  component: () => null,
+});
+
 export const LogoLockup = defineComponent({
   name: 'LogoLockup',
   description: 'Precision brand mark composer combining Iconify vector mark, wordmark, and tagline.',
@@ -291,6 +396,11 @@ const AnyGraphicRef: z.ZodType<unknown> = z.lazy(() =>
     StickerBadge.ref,
     RoughMark.ref,
     CropMarks.ref,
+    TextureOverlay.ref,
+    TapeStrip.ref,
+    CrosshairHUD.ref,
+    MarqueeBand.ref,
+    PolaroidCard.ref,
     LogoLockup.ref,
   ])
 );
@@ -421,6 +531,11 @@ export const EGAKU_COMPONENTS = [
   StickerBadge,
   RoughMark,
   CropMarks,
+  TextureOverlay,
+  TapeStrip,
+  CrosshairHUD,
+  MarqueeBand,
+  PolaroidCard,
   LogoLockup,
 ] as const;
 
@@ -435,15 +550,15 @@ export const egakuLibrary = createLibrary({
     },
     {
       name: 'Typography Powerhouse',
-      components: ['DisplayType', 'VerticalType', 'EditorialCopy', 'KineticRepeat', 'MetaStrip', 'ArcText', 'SpecTable'],
+      components: ['DisplayType', 'VerticalType', 'EditorialCopy', 'KineticRepeat', 'MetaStrip', 'ArcText', 'MarqueeBand', 'SpecTable'],
     },
     {
       name: 'Visuals, Media & Vector Marks',
-      components: ['PhotoFrame', 'IconMark', 'GeoShape', 'AuraMesh', 'BarcodeTag', 'StickerBadge'],
+      components: ['PhotoFrame', 'PolaroidCard', 'IconMark', 'GeoShape', 'AuraMesh', 'BarcodeTag', 'StickerBadge'],
     },
     {
       name: 'Craft Accents & Logos',
-      components: ['RoughMark', 'CropMarks', 'LogoLockup'],
+      components: ['RoughMark', 'CropMarks', 'TextureOverlay', 'TapeStrip', 'CrosshairHUD', 'LogoLockup'],
     },
   ],
 });

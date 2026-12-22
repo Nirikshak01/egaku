@@ -130,13 +130,110 @@ mustardStage = LayeredStage(leftRailWrap, mainDropGrid, hazardFooter)
 leftRailWrap = Adjust(blackRail, -44, 0, 0.14, 1.04, 0, 1)
 blackRail = GeoShape("checker", "#111111", "#111111", 1, "normal")
 mainDropGrid = EditorialGrid(2, 1, "tight", null, [railTextWrap, dropContent])
-railTextWrap = Adjust(railLabel, -28, 0, 1, 1, 0, 2)
+railTextWrap = Adjust(railLabel, -19, 0, 1, 1, 0, 2)
 railLabel = VerticalType("WINTER COLLECTION // 26", "mono", "md", "#FFFFFF", "0.2em", "left")
 dropContent = EditorialGrid(1, 3, "tight", null, [topHeadline, tornShot, dropBadgeRow])
 topHeadline = DisplayType("DON'T BLINK", "bebas", "giant", "solid", "#111111", "normal", "right")
 tornShot = PhotoFrame("/src/assets/images/brutalist_coupe_auto_1797496029736.jpg", "cover", "dither-mono", "torn", 1.38, null)
 dropBadgeRow = StickerBadge("R // LIMITED 150", "WORLDWIDE DROP", "rating-box", "#DC2626", "#FFFFFF", -2)
-hazardFooter = Adjust(cautionTape, 0, 42, 1, 1, 0, 3)
+hazardFooter = Adjust(cautionTape, 0, 0, 1, 1, 0, 3)
 cautionTape = StickerBadge("CAUTION", "HEAVYWEIGHT DROP 26", "hazard", "#111111", "#E6A817", 0)`,
+  },
+  {
+    id: 'heavyweight-drop',
+    title: 'Heavyweight Drop',
+    category: 'streetwear',
+    styleTag: 'Streetwear / Lookbook',
+    format: 'poster-4x5',
+    description: 'Concrete-grey hard-flash streetwear lookbook topped by giant Anton HEAVY typography, electric orange 480 GSM sticker badge, barcode, and grunge grain.',
+    program: `root = Canvas("poster-4x5", "#C9C7C1", "#0A0A0A", "#FF4D00", 0.22, "none", "none", [dropStage, tex])
+dropStage = LayeredStage(modelShot, dropOverlay, null)
+modelShot = PhotoFrame("/src/assets/images/a13_heavyweight_drop_1797848414547.jpg", "cover", "none", "rect", 1.12, null, 50, 38, 1.02, false, "bottom", 0.5, 0.22, "normal")
+dropOverlay = EditorialGrid(1, 2, "tight", null, [topBand, bottomBand])
+topBand = EditorialGrid(2, 1, "tight", null, [heavyWord, gsmBadge])
+heavyWord = DisplayType("HEAVY", "anton", "giant", "solid", "#0A0A0A", "normal", "left")
+gsmBadge = StickerBadge("480 GSM", "DROP 003", "pill", "#FF4D00", "#FFFFFF", -6)
+bottomBand = EditorialGrid(2, 1, "tight", null, [dropSpec, dropCode])
+dropSpec = EditorialCopy("480 GSM / Drop 003 / limited", 1, false, "xs", "#FFFFFF", true)
+dropCode = BarcodeTag("HD-480-003", "LIMITED RUN", "#FFFFFF", "horizontal")
+tex = TextureOverlay("grunge", 0.16, "#0A0A0A", "multiply")`,
+  },
+  {
+    id: 'cut-and-paste',
+    title: 'Cut & Paste',
+    category: 'streetwear',
+    styleTag: 'Streetwear / Torn Collage',
+    format: 'poster-2x3',
+    description: 'Scanned mixed-media kraft-paper zine collage with cobalt Syne headline, hand-drawn rough circle mark, sticker badge, and paper-fold texture.',
+    program: `root = Canvas("poster-2x3", "#D8C7A3", "#171717", "#1F4BD8", 0.34, "none", "editorial", [topMeta, collageBento, titleRow, footBar, tex])
+topMeta = MetaStrip("ZINE NO. 7", "OFF SCRIPT", "THRIFTED", true, true, "#171717")
+collageBento = BentoPoster(1, 1.2, 0.8, "#17171733", [collageShot])
+collageShot = PhotoFrame("/src/assets/images/a14_cut_and_paste_1797848403812.jpg", "cover", "none", "rect", 1.1, null, 50, 48, 1.02, false, "none", 0, 0.18, "normal")
+titleRow = EditorialGrid(2, 1, "tight", null, [scriptHead, markBadge])
+scriptHead = DisplayType("OFF SCRIPT", "syne", "xl", "solid", "#1F4BD8", "normal", "left")
+markBadge = EditorialGrid(2, 1, "tight", null, [zineCircle, zineBadge])
+zineCircle = RoughMark("circle", "#1F4BD8", 3)
+zineBadge = StickerBadge("NO. 07", "ZINE", "stamp", "#171717", "#D8C7A3", -8)
+footBar = MetaStrip("zine no. 7 — thrifted, not bought new", "", "ARCHIVAL", true, false, "#171717")
+tex = TextureOverlay("paper-fold", 0.24, "#171717", "multiply")`,
+  },
+  {
+    id: 'concrete-pink-disc',
+    title: 'Concrete & Pink Orb',
+    category: 'streetwear',
+    styleTag: 'Streetwear / Brutalist Accent',
+    format: 'poster-2x3',
+    description: 'Stark monochrome brutalist skyscraper punctuated by a single hot-pink geometric disc, bold Oswald headline, and tilted MarqueeBand.',
+    program: `root = Canvas("poster-2x3", "#ECEAE4", "#111111", "#FF2E88", 0.18, "none", "none", [orbStage, tex])
+orbStage = LayeredStage(towerPhoto, pinkDisc, typeOverlay)
+towerPhoto = PhotoFrame("/src/assets/images/v22_concrete_tower_pink_1797851936224.jpg", "cover", "mono-contrast", "rect", 1.18, null, 45, 50, 1.02, false, "none", 0, 0.12, "normal")
+pinkDisc = Adjust(discShape, 24, -14, 0.56, 0.56, 0, 2)
+discShape = GeoShape("circle", "#FF2E88", "transparent", 0.96, "multiply")
+typeOverlay = EditorialGrid(1, 3, "tight", null, [topBar, midWord, botRibbon])
+topBar = MetaStrip("CONCRETE STUDY 08", "TOWER", "MONO + PINK", false, true, "#111111")
+midWord = DisplayType("STATIC SKY", "oswald", "giant", "solid", "#111111", "normal", "right")
+botRibbon = MarqueeBand("CITY ARCHIVE // FALL 26", "bricolage", "#111111", "#FF2E88", "•", -2, "sm")
+tex = TextureOverlay("grunge", 0.14, "#111111", "multiply")`,
+  },
+  {
+    id: 'tokyo-dusk-polaroid',
+    title: 'Tokyo Dusk Scrapbook',
+    category: 'streetwear',
+    styleTag: 'Collage / Polaroid Zine',
+    format: 'poster-4x5',
+    description: 'Warm kraft paper scrapbook poster pinning a rain-slicked Tokyo crosswalk PolaroidCard with translucent masking TapeStrips and DM Serif caption.',
+    program: `root = Canvas("poster-4x5", "#E8DFD1", "#1B1917", "#D9381E", 0.28, "subtle", "none", [topBar, cardStage, footRow, tex])
+topBar = MetaStrip("TRAVEL ROLL #14", "TOKYO NIGHTS", "35MM PORTRA", true, true, "#1B1917")
+cardStage = LayeredStage(paperGrid, mainPolaroid, tapeWrap)
+paperGrid = GeoShape("grid-mesh", "#1B191714", "transparent", 0.8, "normal")
+mainPolaroid = Adjust(tokyoCard, 0, 0, 0.94, 0.94, -4, 2)
+tokyoCard = PolaroidCard("/src/assets/images/v22_polaroid_street_dusk_1797851886641.jpg", "Shibuya crossing after rain", "19:42 · ROLL 14", "#FCFBF7", "#1B1917", -2, "none", "square")
+tapeWrap = Adjust(pinTape, -2, -32, 0.42, 1, 8, 4)
+pinTape = TapeStrip("masking", "#DFC99B", 6, "md", "TKY-14")
+footRow = EditorialGrid(2, 1, "tight", null, [footHead, stampMark])
+footHead = DisplayType("Wet Asphalt", "dmserif", "xl", "italic-serif", "#1B1917", "normal", "left")
+stampMark = StickerBadge("ISSUE 14", "FILM", "stamp", "#D9381E", "#FCFBF7", 9)
+tex = TextureOverlay("paper-fold", 0.22, "#1B1917", "multiply")`,
+  },
+  {
+    id: 'flash-concrete-drop',
+    title: 'Raw Concrete Drop',
+    category: 'streetwear',
+    styleTag: 'Streetwear / Lookbook',
+    format: 'poster-4x5',
+    description: 'Hard-flash editorial skate portrait overlaid with bold Bricolage Grotesque drop headline, diagonal hazard TapeStrip, and compact garment spec table.',
+    program: `root = Canvas("poster-4x5", "#C7C8C4", "#111111", "#FF4D00", 0.2, "none", "none", [dropStage, tex])
+dropStage = LayeredStage(skaterPhoto, dropOverlay, null)
+skaterPhoto = PhotoFrame("/src/assets/images/v22_skater_flash_1797851887944.jpg", "cover", "none", "rect", 1.14, null, 50, 44, 1.02, false, "bottom", 0.62, 0.16, "normal")
+dropOverlay = EditorialGrid(1, 3, "tight", null, [headBand, tapeAccent, botGrid])
+headBand = EditorialGrid(2, 1, "tight", null, [bigDrop, dropTag])
+bigDrop = DisplayType("DROP 04", "bricolage", "giant", "solid", "#111111", "normal", "left")
+dropTag = StickerBadge("HEAVYWEIGHT", "520 GSM", "pill", "#FF4D00", "#111111", 6)
+tapeAccent = Adjust(washiBar, 26, -8, 0.48, 1, -12, 3)
+washiBar = TapeStrip("scotch", "#FF4D00", -8, "sm", "LIMITED")
+botGrid = EditorialGrid(2, 1, "tight", null, [subCopy, garmentSpecs])
+subCopy = DisplayType("BUILT FOR CONCRETE.", "oswald", "lg", "solid", "#FFFFFF", "normal", "left")
+garmentSpecs = SpecTable(["FIT | BOXY OVERSIZED", "STOCK | 150 UNITS", "RELEASE | FRIDAY"], "specs", 1, "#FFFFFF44", "#FFFFFF")
+tex = TextureOverlay("grunge", 0.12, "#111111", "multiply")`,
   },
 ];
